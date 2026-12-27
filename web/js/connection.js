@@ -47,6 +47,7 @@ export class Link {
     this.nextId = 1;
     this.pending = []; // text/keys sent and not acked yet, in order
     this.waiters = new Map(); // id → resolve, for sendAcked (one step that waits for the last one's ack)
+    this.ackTimeoutMs = 15000; // sendAcked gives up after this (a 2,000-character text typed key by key takes a few s)
     this.ws = null;
     this.state = 'offline';
     // SOFA-14 review: `session` counts the times the link became ready (a step waiting for the composition belongs to
@@ -168,9 +169,16 @@ export class Link {
    *  skips one that was held up in a stalled connection (D-30). */
   send(obj) {
     if (this.state !== 'ready') return;
-    if (obj.t === 'click' || obj.t === 'down' || obj.t === 'caret') this.outSeq++;
+    // a button let go (drag lock released) may move the focus on the Mac, like a click
+    if (obj.t === 'click' || obj.t === 'down' || obj.t === 'up' || obj.t === 'caret') this.outSeq++;
     this.raw(obj.t === 'click' || obj.t === 'down' || obj.t === 'caret' ? { ...obj, sent: Date.now() } : obj);
   }
+
+  /**
+   * Ray did something that will send later (started composing, typed a text still waiting to go): a ⏎ waiting for
+   * its text's ack must not follow (SOFA-14 review 3), as if it had been sent now.
+   */
+  touch() { this.outSeq++; }
 
   /**
    * Text and keys: numbered and acked. Only while connected — text is never kept for later: by the time the link
@@ -198,7 +206,15 @@ export class Link {
     return new Promise((resolve) => {
       const id = this.sendReliable(obj, opts);
       if (id == null) { resolve({ ok: false, err: 'notsent' }); return; }
-      this.waiters.set(id, resolve);
+      // no answer in time (a message the Mac could not read gets an error without an id): 'timeout', so whatever waits
+      // on it — the next text shortcut — is not held up for good; a late ack then finds nobody waiting
+      const timer = setTimeout(() => {
+        if (this.waiters.get(id) !== done) return;
+        this.waiters.delete(id);
+        resolve({ ok: false, err: 'timeout' });
+      }, this.ackTimeoutMs);
+      const done = (r) => { clearTimeout(timer); resolve(r); };
+      this.waiters.set(id, done);
     });
   }
 

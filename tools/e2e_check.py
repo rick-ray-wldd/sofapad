@@ -26,12 +26,26 @@ mode = next((l.split(" ", 1)[1] for l in times.splitlines() if l.startswith("tex
 texts = [e["s"] for e in events if e["e"] == "text"]
 clip = next((p["clipboard"] for p in probe if "clipboard" in p), None)
 
+# text changes and key presses in the order the probe saw them
+seq = [e for e in events if e["e"] in ("text", "key")]
+
 def return_after(piece):
-    """The box ended with `piece`, and the next change added a Return right after it (text first, then Enter)."""
-    for i, t in enumerate(texts):
-        if t.endswith(piece):
-            return any(u == t + "\n" for u in texts[i + 1:i + 3])
+    """Review 3: the box first ends with `piece`; its very next change adds a Return right after it, and the Return
+    key itself reached the probe in between (text first, then the Enter key — not a newline pasted with the text)."""
+    for i, e in enumerate(seq):
+        if e["e"] == "text" and e["s"].endswith(piece):
+            j = next((k for k in range(i + 1, len(seq)) if seq[k]["e"] == "text"), None)
+            if j is None:
+                return False
+            pressed = any(seq[k]["e"] == "key" and seq[k]["code"] == 36 and not seq[k].get("flags", 0) & 0x100000 for k in range(i + 1, j))
+            return seq[j]["s"] == e["s"] + "\n" and pressed
     return False
+
+# every text's ack names how the Mac sent it on: in paste mode each one pasted, in type mode each one typed
+sent_by_id = {m["id"]: m for m in driver.get("sent") or []}
+text_acks = [a for a in driver.get("acks") or [] if sent_by_id.get(a.get("id"), {}).get("t") == "text"]
+def all_via(how):
+    return bool(text_acks) and len(text_acks) == sum(1 for m in sent_by_id.values() if m["t"] == "text") and all(a.get("via") == how for a in text_acks)
 v2 = bool(driver.get("v2"))
 keys = [e for e in events if e["e"] == "key"]
 CMD, OPT = 0x100000, 0x80000
@@ -53,12 +67,14 @@ checks = {
     f"Mac 文字框內容 = {expected_text!r}": final.get("final") == expected_text,
     "所有 ack ok": bool(driver.get("acks")) and all(a.get("ok") for a in driver["acks"]),
     "快捷鍵列（在編輯器新增）⌥⌘K → probe 收到 ⌥⌘K": any(k["code"] == 40 and k["flags"] & CMD and k["flags"] & OPT for k in keys),
-    "快捷鍵列的文字＋Enter：文字框先出現「 +enter」，下一次變更才加上換行": return_after(" +enter"),
+    "快捷鍵列的文字＋Enter：文字框先出現「 +enter」，接著收到 Return 鍵，下一次變更才加上換行": return_after(" +enter"),
     "快捷鍵列的純文字「 +text」進了文字框、後面沒有換行": any(t.endswith(" +text") for t in texts) and not return_after(" +text"),
-    f"文字方式 {mode}：" + ("每段文字都用 ⌘V 貼上" if mode == "paste" else "沒有用 ⌘V（逐字鍵入）" if mode == "type" else "自動"):
-        (sum(1 for k in keys if k["code"] == 9 and k["flags"] & CMD) >= 5) if mode == "paste"
-        else (not any(k["code"] == 9 and k["flags"] & CMD for k in keys)) if mode == "type" else True,
-    "剪貼簿：測試後和測試前一樣（probe 先存、最後比對並還原）": bool(clip) and clip.get("sameNow") is True,
+    f"文字方式 {mode}：" + ("每段文字的 ack 都是 via=paste，且每段都有 ⌘V" if mode == "paste" else "每段文字的 ack 都是 via=type，沒有 ⌘V" if mode == "type" else "自動"):
+        (all_via("paste") and sum(1 for k in keys if k["code"] == 9 and k["flags"] & CMD) >= len(text_acks)) if mode == "paste"
+        else (all_via("type") and not any(k["code"] == 9 and k["flags"] & CMD for k in keys)) if mode == "type" else True,
+    # review 3: SofaPad itself put the clipboard back (before the probe looked), not the probe afterwards
+    "剪貼簿：SofaPad 自己還原了（probe 補救前就和測試前一樣）": bool(clip) and clip.get("sameBeforeRestore") is True,
+    "剪貼簿：測試結束時和測試前一樣": bool(clip) and clip.get("sameNow") is True,
     "前景檢查沒有擋到任何事件（全部在 probe 上）": "event" not in server or "dropped" not in server,
     "游標與前景 App 已恢復": any("restored" in p for p in probe),
     "原本的前景 App 有記下來（不是 probe 自己）": ready.get("previous") not in ("", None, "local.ray.phonekeymouse.probe"),

@@ -61,6 +61,26 @@ export function fromCellId(id, customItems = []) {
   return { kind: 'keys', key: d.k, mods: d.mods.slice() };
 }
 
+/**
+ * A value from a saved row or an import, shown in a reason. Never String(x) on an object: a parsed JSON object may
+ * carry its own `toString` (`{"kind":{"toString":0}}`), which would throw and stop the page from starting.
+ */
+export function shown(v) {
+  if (typeof v === 'string') return v.length > 24 ? v.slice(0, 24) + '…' : v;
+  if (typeof v === 'number' || typeof v === 'boolean' || v == null) return String(v);
+  return Array.isArray(v) ? '[…]' : '{…}';
+}
+
+/** A built-in named by `raw.preset`, only when it is one (own property) and of the same kind as the item. */
+export function presetOf(raw) {
+  if (!raw || typeof raw.preset !== 'string' || !Object.hasOwn(PRESETS, raw.preset)) return null;
+  const p = PRESETS[raw.preset];
+  return raw.kind == null || raw.kind === p.kind ? p : null;
+}
+
+/** A text (or name) the Mac cannot read: half of a UTF-16 surrogate pair on its own. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** Control characters (newline, tab…): the Mac's typing mode turns \n and \t into real Return / Tab presses. */
 const CONTROL = /[\u0000-\u001f\u007f]/;
 /** A key that types a character: on its own it would type into the Mac, so it needs a modifier (as the form says). */
@@ -77,14 +97,20 @@ export const needsModifier = (key, mods) => mods.length === 0 && /^[a-z0-9]$/.te
  */
 export function problem(raw, { lone = false } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return t('quick.bad.item');
+  // every field's type first: nothing below turns an object into a string
+  if (raw.kind != null && typeof raw.kind !== 'string') return t('quick.bad.kind', { kind: shown(raw.kind) });
+  if (raw.preset != null && typeof raw.preset !== 'string') return t('quick.bad.preset', { preset: shown(raw.preset) });
   if (raw.label != null && typeof raw.label !== 'string') return t('quick.bad.label');
   if (typeof raw.label === 'string' && raw.label.trim().length > MAX_LABEL) return t('quick.bad.labelLong', { n: MAX_LABEL });
-  const p = typeof raw.preset === 'string' && Object.hasOwn(PRESETS, raw.preset) ? PRESETS[raw.preset] : null;
+  if (typeof raw.label === 'string' && LONE_SURROGATE.test(raw.label)) return t('quick.bad.surrogate');
+  // a built-in is used only as what it is: a key built-in on a text item (or a name that is none) is refused
+  if (typeof raw.preset === 'string' && !presetOf(raw)) return t('quick.bad.preset', { preset: shown(raw.preset) });
+  const p = presetOf(raw);
   const kind = raw.kind || (p && p.kind) || (raw.key != null ? 'keys' : null);
   if (kind === 'keys') {
     const key = raw.key != null ? raw.key : p && p.key;
     const mods = raw.mods != null ? raw.mods : (p && p.mods) || [];
-    if (typeof key !== 'string' || !ALL_KEYS.includes(key.toLowerCase())) return t('quick.bad.key', { key: String(key) });
+    if (typeof key !== 'string' || !ALL_KEYS.includes(key.toLowerCase())) return t('quick.bad.key', { key: shown(key) });
     if (!Array.isArray(mods) || mods.some((m) => !MOD_IDS.includes(m))) return t('quick.bad.mods');
     if (!lone && needsModifier(key.toLowerCase(), mods)) return t('ed.needMod');
     return null;
@@ -94,6 +120,7 @@ export function problem(raw, { lone = false } = {}) {
     if (typeof text !== 'string' || text === '') return t('quick.err.text');
     if (text.length > MAX_TEXT) return t('quick.bad.textLong', { len: text.length, n: MAX_TEXT });
     if (CONTROL.test(text)) return t('quick.bad.control');
+    if (LONE_SURROGATE.test(text)) return t('quick.bad.surrogate');
     if ('enter' in raw && raw.enter !== undefined && typeof raw.enter !== 'boolean') return t('quick.bad.enter');
     return null;
   }
@@ -101,7 +128,7 @@ export function problem(raw, { lone = false } = {}) {
     const cell = raw.cell != null ? raw.cell : p && p.cell;
     return typeof cell === 'string' && CELLS.has(cell) ? null : t('quick.bad.cell');
   }
-  return t('quick.bad.kind', { kind: String(raw.kind) });
+  return t('quick.bad.kind', { kind: shown(raw.kind) });
 }
 
 /** A saved entry that does not pass problem(): kept as it was (written back unchanged), shown off, never sent. */
@@ -111,7 +138,7 @@ const disabledItem = (id, raw, why) => ({ id, kind: 'bad', raw, why });
 export function normalize(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const out = {};
-  if (typeof raw.preset === 'string' && PRESETS[raw.preset]) out.preset = raw.preset;
+  if (presetOf(raw)) out.preset = raw.preset;
   const p = out.preset ? PRESETS[out.preset] : {};
   const kind = raw.kind || p.kind || (raw.key ? 'keys' : null);
   if (typeof raw.label === 'string' && raw.label.trim()) out.label = raw.label.trim().slice(0, MAX_LABEL);
@@ -143,7 +170,8 @@ export function normalize(raw) {
 export function textOf(it) {
   if (it.kind !== 'text') return '';
   if (typeof it.text === 'string') return it.text;
-  return it.preset ? t(`qp.${it.preset}.text`) : '';
+  const p = presetOf(it);
+  return p && p.kind === 'text' ? (p.text != null ? p.text : t(`qp.${it.preset}.text`)) : '';
 }
 
 /** What one tap sends, as protocol messages without id / sent / at (null for cells, which the page handles). */
@@ -434,6 +462,8 @@ export class QuickStore {
     if (!s) return t(raw && raw.kind === 'text' ? 'quick.err.text' : 'quick.err.keys');
     const no = this.conflict(s, i);
     if (no) return no;
+    // a turned-off entry fixed joins the working ones: only if there is room (else it would be off again next start)
+    if (was.kind === 'bad' && this.items.filter((x) => x.kind !== 'bad').length >= MAX_ITEMS) return t('quick.err.full', { n: MAX_ITEMS });
     const before = this.items.slice();
     this.items[i] = { id, ...s };
     return this.persist(before) ? this.items[i] : this.error;
@@ -486,15 +516,22 @@ export class QuickStore {
         && (x.kind !== 'text' || x.text == null || x.text === PRESETS[x.preset].text));
   }
 
-  /** JSON for another phone: labels and texts written out (in the current language for untouched presets). */
+  /**
+   * JSON for another phone (or a backup). `own: true`: a label is a name Ray gave; a built-in keeps its `preset` and no
+   * label, so it is named (and a built-in text typed) in the language of the phone that imports it. A built-in 停止
+   * next to Ray's own Esc named "Stop" stay two buttons in any language (written out by name, they would both be
+   * "Stop" in English and one would be refused as a repeat).
+   */
   exportJSON() {
     return JSON.stringify({
-      app: 'sofapad', type: 'quick', version: 1,
+      app: 'sofapad', type: 'quick', version: 1, own: true,
       items: this.items.filter((x) => x.kind !== 'bad').map((x) => {
-        const v = view(x);
-        if (x.kind === 'keys') return { kind: 'keys', label: v.label, key: x.key, mods: x.mods };
-        if (x.kind === 'text') return { kind: 'text', label: v.label, text: textOf(x), enter: x.enter };
-        return { kind: 'cell', label: v.label, cell: x.cell };
+        const o = { kind: x.kind };
+        if (x.preset) o.preset = x.preset;
+        if (x.label) o.label = x.label;
+        if (x.kind === 'keys') return { ...o, key: x.key, mods: x.mods };
+        if (x.kind === 'text') return { ...o, ...(typeof x.text === 'string' ? { text: x.text } : {}), enter: x.enter };
+        return { ...o, cell: x.cell };
       }),
     }, null, 1);
   }
@@ -514,7 +551,7 @@ export class QuickStore {
     try { data = JSON.parse(text); } catch { return fail(t('sc.err.json')); }
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.app !== 'sofapad'
       || (data.type !== 'quick' && data.type !== 'shortcuts')) return fail(t('quick.bad.format'));
-    if (data.version !== 1) return fail(t('quick.bad.version', { v: String(data.version) }));
+    if (data.version !== 1) return fail(t('quick.bad.version', { v: shown(data.version) }));
     if (!Array.isArray(data.items)) return fail(t('sc.err.items'));
     // an empty row is a good backup for「取代」(this row exported after deleting everything); nothing to add otherwise
     if (!data.items.length && mode !== 'replace') return fail(t('sc.err.items'));
@@ -523,16 +560,19 @@ export class QuickStore {
     const good = [];
     const working = mode === 'replace' ? [] : this.items.slice();
     const room = () => MAX_ITEMS - working.filter((x) => x.kind !== 'bad').length;
+    // an export with `own` names (this version's): a repeat is the same content under the same own name (a built-in
+    // has none); an older one wrote every name out, so a repeat is the same content under the same shown name
+    const repeat = data.own === true ? (a, b) => sameContent(a, b) && (a.label || '') === (b.label || '') : sameItem;
     data.items.forEach((x, i) => {
       const at = (why) => reasons.push(t('quick.bad.at', { n: i + 1, why }));
       if (!x || typeof x !== 'object' || Array.isArray(x)) { at(t('quick.bad.item')); return; }
-      const raw = { ...x, preset: undefined, id: undefined };
+      const raw = { ...x, id: undefined, ...(data.own === true ? {} : { preset: undefined }) };
       if (data.type === 'shortcuts' && raw.kind == null) raw.kind = 'keys';
       const why = problem(raw, { lone: true });
       if (why) { at(why); return; }
       const s = normalize(raw);
       if (!s) { at(t('quick.bad.item')); return; }
-      const dup = working.find((y) => sameItem(y, s));
+      const dup = working.find((y) => repeat(y, s));
       if (dup) { at(t('quick.err.there', { label: view(dup).label })); return; }
       if (s.kind === 'cell' && SINGLE_CELLS.has(s.cell) && working.some((y) => y.kind === 'cell' && y.cell === s.cell)) {
         at(t('quick.err.single', { label: view(s).label })); return;

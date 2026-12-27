@@ -79,8 +79,17 @@ if #available(macOS 14.0, *) { app.activate() } else { app.activate(ignoringOthe
 func finish(_ reason: String) {
     emit(["final": textView.string, "reason": reason])
     let before = sameClipboard(clipboardNow(), savedClipboard)
-    if !before {
-        let pb = NSPasteboard.general
+    // SOFA-14 review 3: put the saved clipboard back only over what this test left there — SofaPad's own paste item
+    // (one item, marked transient and concealed, its text in this window). Anything else was copied by someone during
+    // the test: it stays, and the run says so. The checker judges SofaPad on `sameBeforeRestore`, not on this.
+    let pb = NSPasteboard.general
+    let markers: Set<NSPasteboard.PasteboardType> = [.init("org.nspasteboard.TransientType"), .init("org.nspasteboard.ConcealedType")]
+    let left = pb.pasteboardItems ?? []
+    let ours = left.count == 1 && markers.isSubset(of: Set(left[0].types))
+        && (left[0].string(forType: .string).map { !$0.isEmpty && textView.string.contains($0) } ?? false)
+    var restored = false
+    if !before && ours {
+        restored = true
         pb.clearContents()
         let items = savedClipboard.map { pairs -> NSPasteboardItem in
             let it = NSPasteboardItem()
@@ -89,7 +98,8 @@ func finish(_ reason: String) {
         }
         if !items.isEmpty { pb.writeObjects(items) }
     }
-    emit(["clipboard": ["sameBeforeRestore": before, "sameNow": sameClipboard(clipboardNow(), savedClipboard), "items": savedClipboard.count]])
+    emit(["clipboard": ["sameBeforeRestore": before, "restored": restored, "leftAlone": !before && !ours,
+                        "sameNow": sameClipboard(clipboardNow(), savedClipboard), "items": savedClipboard.count]])
     CGWarpMouseCursorPosition(savedCursor)
     CGAssociateMouseAndMouseCursorPosition(1)
     window.orderOut(nil)

@@ -43,6 +43,28 @@ public final class DedupStore {
         lock.lock(); defer { lock.unlock() }
         return skipped[sid] ?? []
     }
+
+    private var refusals: [String: [Int: [String: Any]]] = [:]
+
+    /// SOFA-14 review 3: `id` (already accepted) was not sent on — refused or failed. Its answer is kept, so the same
+    /// id again gets the same answer (not "ok"), and it joins `skipped`, so a phone that lost the ack hears of it when
+    /// it reconnects instead of taking it as done.
+    public func refuse(sid: String, id: Int, answer: [String: Any]) {
+        lock.lock(); defer { lock.unlock() }
+        if last[sid] == nil { order.append(sid) }
+        last[sid] = max(last[sid] ?? id, id)
+        if !(skipped[sid] ?? []).contains(id) { skipped[sid, default: []].append(id) }
+        if skipped[sid]!.count > 200 { skipped[sid]!.removeFirst(skipped[sid]!.count - 200) }
+        refusals[sid, default: [:]][id] = answer
+        let keep = Set(skipped[sid]!)
+        refusals[sid] = refusals[sid]!.filter { keep.contains($0.key) }
+    }
+
+    /// The answer kept for a refused `id`, or nil (handled, or not known).
+    public func refusal(sid: String, id: Int) -> [String: Any]? {
+        lock.lock(); defer { lock.unlock() }
+        return refusals[sid]?[id]
+    }
 }
 
 /// How late a message from the phone is (PKM-4). The phone stamps text, keys and clicks with its own clock when it
@@ -184,8 +206,8 @@ public final class ControlSession {
             // Held up in a stalled connection: the window in front now may not be the one it was typed for (PKM-4).
             switch message {
             case .text(let id, _), .key(let id, _, _, _):
-                dedup.skip(sid: sid, id: id)
-                reply(["t": "ack", "id": id, "ok": false, "err": "late", "late": Int(late)])
+                guard dedup.accept(sid: sid, id: id) else { replyRepeat(id: id, started: started); return }
+                refuse(id: id, ["err": "late", "late": Int(late)])
                 log?("late by \(Int(late)) ms: id \(id) not typed")
                 return
             case .click, .down:
@@ -200,7 +222,8 @@ public final class ControlSession {
         if injector.screenLocked {
             switch message {
             case .text(let id, _), .key(let id, _, _, _):
-                reply(["t": "ack", "id": id, "ok": false, "err": "locked"])
+                guard dedup.accept(sid: sid, id: id) else { replyRepeat(id: id, started: started); return }
+                refuse(id: id, ["err": "locked"])
                 pushStatusIfChanged()
                 return
             case .move, .jump, .scroll, .click, .down, .up, .caret:
@@ -242,42 +265,29 @@ public final class ControlSession {
             guard let code = KeyMap.keyCode(for: key) else { return }
             for _ in 0..<n { injector.key(KeyStroke(keyCode: code, modifiers: mods)) }
         case .text(let id, let s):
-            guard s.count <= limits.maxTextChars else {
-                reply(["t": "ack", "id": id, "ok": false, "err": "too long"])
-                return
-            }
+            // the same id again (never sent twice by the phone, but possible): the answer it got the first time
+            guard dedup.accept(sid: sid, id: id) else { replyRepeat(id: id, started: started); return }
+            guard s.count <= limits.maxTextChars else { refuse(id: id, ["err": "too long"]); return }
             // SOFA-14 review: no Accessibility permission → macOS drops the events; say so instead of "ok"
-            guard injector.hasPermission else {
-                reply(["t": "ack", "id": id, "ok": false, "err": "permission"])
-                return
-            }
+            guard injector.hasPermission else { refuse(id: id, ["err": "permission"]); return }
             var fields: [String: Any] = ["t": "ack", "id": id, "ok": true]
-            if dedup.accept(sid: sid, id: id) {
-                if injector.secureInputActive { fields["warn"] = "secure_input" }
-                _ = injector.takeFailure()
-                fields["via"] = injector.type(s)
-                // a failure the Mac knows of (event, guard, clipboard): a negative ack, so no ⏎ follows on the phone
-                if let why = injector.takeFailure() {
-                    fields["ok"] = false
-                    fields["err"] = "inject"
-                    fields["why"] = why
-                    log?("id \(id): text not sent on (\(why))")
-                }
-            } else {
-                fields["dup"] = true
+            if injector.secureInputActive { fields["warn"] = "secure_input" }
+            _ = injector.takeFailure()
+            fields["via"] = injector.type(s)
+            // a failure the Mac knows of (event, guard, clipboard): a negative ack, so no ⏎ follows on the phone
+            if let why = injector.takeFailure() {
+                log?("id \(id): text not sent on (\(why))")
+                refuse(id: id, ["err": "inject", "why": why, "via": fields["via"] ?? "type"], started: started)
+                timing(id: id, kind: "text", chars: s.count, at: at, received: received, via: fields["via"] as? String)
+                return
             }
             fields["us"] = elapsedMicros(since: started)
             reply(fields)
             timing(id: id, kind: "text", chars: s.count, at: at, received: received, via: fields["via"] as? String)
         case .key(let id, let name, let mods, let n):
-            guard let stroke = KeyMap.stroke(name: name, modifiers: mods) else {
-                reply(["t": "ack", "id": id, "ok": false, "err": "unknown key"])
-                return
-            }
-            guard injector.hasPermission else {
-                reply(["t": "ack", "id": id, "ok": false, "err": "permission"])
-                return
-            }
+            guard dedup.accept(sid: sid, id: id) else { replyRepeat(id: id, started: started); return }
+            guard let stroke = KeyMap.stroke(name: name, modifiers: mods) else { refuse(id: id, ["err": "unknown key"]); return }
+            guard injector.hasPermission else { refuse(id: id, ["err": "permission"]); return }
             var fields: [String: Any] = ["t": "ack", "id": id, "ok": true]
             // ⌃←→↑↓: tell the phone, right away, why nothing may have happened on the Mac (PKM-2-3)
             if let hotkey = SystemShortcutCheck.hotkeyName(keyCode: stroke.keyCode, flags: stroke.flags) {
@@ -285,22 +295,39 @@ public final class ControlSession {
                 fields["hotkeyOff"] = injector.disabledSystemShortcuts.contains(hotkey)
                 if let s = injector.spaceCount { fields["spaces"] = s }
             }
-            if dedup.accept(sid: sid, id: id) {
-                _ = injector.takeFailure()
-                for _ in 0..<n { injector.key(stroke) }
-                if let why = injector.takeFailure() {
-                    fields["ok"] = false
-                    fields["err"] = "inject"
-                    fields["why"] = why
-                    log?("id \(id): key not sent on (\(why))")
-                }
-            } else {
-                fields["dup"] = true
+            _ = injector.takeFailure()
+            for _ in 0..<n { injector.key(stroke) }
+            if let why = injector.takeFailure() {
+                log?("id \(id): key not sent on (\(why))")
+                var answer = fields
+                answer["err"] = "inject"
+                answer["why"] = why
+                answer["t"] = nil; answer["id"] = nil; answer["ok"] = nil
+                refuse(id: id, answer, started: started)
+                timing(id: id, kind: "key:\(name)", chars: n, at: at, received: received, via: nil)
+                return
             }
             fields["us"] = elapsedMicros(since: started)
             reply(fields)
             timing(id: id, kind: "key:\(name)", chars: n, at: at, received: received, via: nil)
         }
+    }
+
+    /// A text / key not sent on: kept (see DedupStore.refuse) and answered `ok: false` with these fields.
+    private func refuse(id: Int, _ answer: [String: Any], started: UInt64? = nil) {
+        dedup.refuse(sid: sid, id: id, answer: answer)
+        var f = answer
+        f["t"] = "ack"; f["id"] = id; f["ok"] = false
+        if let started { f["us"] = elapsedMicros(since: started) }
+        reply(f)
+    }
+
+    /// An id handled before: `dup`, with the answer it got then (a refusal stays a refusal).
+    private func replyRepeat(id: Int, started: UInt64) {
+        var f: [String: Any] = ["t": "ack", "id": id, "ok": true, "dup": true]
+        if let r = dedup.refusal(sid: sid, id: id) { for (k, v) in r { f[k] = v }; f["ok"] = false }
+        f["us"] = elapsedMicros(since: started)
+        reply(f)
     }
 
     private func timing(id: Int, kind: String, chars: Int, at: Double?, received: Double, via: String?) {

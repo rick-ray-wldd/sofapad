@@ -1,0 +1,93 @@
+{
+ "web": "review3-before",
+ "pass": 4,
+ "total": 18,
+ "results": [
+  {
+   "name": "M 等 ACK 時開始注音組字 →「甲」不按 Enter（選好的字不會跑到 Enter 後面）",
+   "ok": false,
+   "detail": "[\"text aaa\",\"key enter\"]"
+  },
+  {
+   "name": "M 畫面說明沒有按 Enter",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "M 等 ACK 時插入多字文字（頁面還沒送出）→「甲」不按 Enter（文字不會落到 Enter 後面）",
+   "ok": false,
+   "detail": "[\"text aaa\",\"key enter\",\"text 你好嗎\"]"
+  },
+  {
+   "name": "M 等 ACK 時放開拖曳鎖定（左鍵放開）→ 不按 Enter",
+   "ok": false,
+   "detail": "[\"text aaa\",\"up\",\"key enter\"]"
+  },
+  {
+   "name": "M 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "N 整段送出＋自動 Enter：Mac 回文字的 ACK 之後才送 Enter",
+   "ok": false,
+   "detail": "[\"text 草稿甲\",\"key enter\",\"ack\"]"
+  },
+  {
+   "name": "N Mac 回「沒送出」→ 不按 Enter",
+   "ok": false,
+   "detail": "[\"text 草稿乙\",\"key enter\"]"
+  },
+  {
+   "name": "N 草稿放回框裡",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "N 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "O Mac 沒有回應「甲」→ 等候逾時，不按 Enter",
+   "ok": true
+  },
+  {
+   "name": "O 畫面說明 Mac 沒有回應、沒有按 Enter",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "O 佇列沒有卡住：後面的「乙」照常送出（文字＋Enter）",
+   "ok": false,
+   "detail": "[\"text aaa\"]"
+  },
+  {
+   "name": "O 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "P 存著的一列有 {\"toString\":0} 這種欄位 → 頁面照常啟動、連上",
+   "ok": false,
+   "detail": "0"
+  },
+  {
+   "name": "P 那兩項停用（⚠），好的那項照常",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "P 沒有頁面錯誤",
+   "ok": false,
+   "detail": "Cannot convert object to primitive value"
+  },
+  {
+   "name": "Q 六個項目都不能用 → 六個原因都列出來（不是只有前三個）",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "Q 沒有頁面錯誤",
+   "ok": false,
+   "detail": "Cannot convert object to primitive value"
+  }
+ ]
+}

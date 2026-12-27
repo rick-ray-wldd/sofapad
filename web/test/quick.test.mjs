@@ -477,3 +477,82 @@ test('R2-9 a built-in deleted and added back alone from the list (its text from 
   assert.equal(messages(r)[0].s, 'continue');
   setLang('zh');
 });
+
+// ---------------- review 3 ----------------
+test('R3-4 fields of the wrong type (a parsed object with its own toString) never throw', () => {
+  setLang('zh');
+  const evil = { toString: 0 };
+  // before: String(raw.kind) threw "Cannot convert object to primitive value" — reading the row stopped the page
+  for (const raw of [{ kind: evil }, { kind: 'keys', key: evil }, { kind: 'text', text: evil }, { preset: evil }, { kind: 'cell', cell: evil }]) {
+    assert.equal(typeof problem(raw), 'string');
+  }
+  const saved = JSON.stringify({ version: 1, items: [{ id: 'a', kind: evil, label: 'x' }, { id: 'b', kind: 'keys', key: evil }, { id: 'c', kind: 'text', text: 'ok' }] });
+  const store = memoryStore({ quick: saved });
+  const q = new QuickStore(store);
+  assert.deepEqual(q.items.map((x) => x.kind), ['bad', 'bad', 'text']);
+  for (const x of q.items) assert.equal(typeof view(x).detail, 'string');
+  assert.equal(store.get('quick'), saved);
+  const r = q.importJSON(JSON.stringify({ app: 'sofapad', type: 'quick', version: evil, items: [] }));
+  assert.match(r.error, /\{…\}/);
+  const r2 = q.importJSON(JSON.stringify({ app: 'sofapad', type: 'quick', version: 1, items: [{ kind: evil }, { kind: 'keys', key: evil, mods: ['cmd'] }] }));
+  assert.equal(r2.added, 0);
+  assert.equal(r2.reasons.length, 2);
+});
+
+test('R3-8 a built-in only as what it is: a key built-in on a text item is refused, and never sends its dictionary key', () => {
+  setLang('zh');
+  // before: {kind:'text', preset:'send', enter:true} passed, and a tap sent the text "qp.send.text" then Enter
+  const raw = { id: 'x', kind: 'text', preset: 'send', enter: true };
+  assert.equal(typeof problem(raw), 'string');
+  const store = memoryStore({ quick: JSON.stringify({ version: 1, items: [raw] }) });
+  const q = new QuickStore(store);
+  assert.equal(q.items[0].kind, 'bad');
+  assert.equal(messages(q.items[0]), null);
+  assert.equal(typeof problem({ kind: 'text', preset: 'toString' }), 'string', 'not a built-in at all');
+  assert.equal(problem({ kind: 'text', preset: 'continue' }), null, 'a text built-in, its text from the dictionary');
+});
+
+test('R3-9 a text the Mac cannot read (a lone surrogate) is refused, in the form, the saved row and an import', () => {
+  setLang('zh');
+  const lone = 'ab\uD800c';
+  assert.equal(typeof problem({ kind: 'text', text: lone }), 'string');
+  assert.equal(typeof problem({ kind: 'keys', key: 'k', mods: ['cmd'], label: '\uDC00' }), 'string');
+  assert.equal(problem({ kind: 'text', text: 'ok 😀' }), null, 'a whole pair is fine');
+  const q = new QuickStore(memoryStore());
+  const r = q.importJSON(JSON.stringify({ app: 'sofapad', type: 'quick', version: 1, items: [{ kind: 'text', text: lone }] }));
+  assert.equal(r.added, 0);
+  assert.equal(r.reasons.length, 1);
+});
+
+test('R3-10a fixing a turned-off entry when the row already has 150 working ones: refused (it would be off again)', () => {
+  setLang('zh');
+  const items = Array.from({ length: MAX_ITEMS }, (_, i) => ({ id: `t${i}`, kind: 'text', text: `t${i}`, enter: false }));
+  items.push({ id: 'bad1', kind: 'text', text: 'a\tb', enter: false });
+  const store = memoryStore({ quick: JSON.stringify({ version: 1, items }) });
+  const q = new QuickStore(store);
+  assert.equal(q.items.find((x) => x.id === 'bad1').kind, 'bad');
+  const r = q.update('bad1', { kind: 'text', text: 'ab', enter: false });
+  assert.equal(typeof r, 'string', 'before: "saved", and off again at the next start');
+  assert.equal(new QuickStore(store).items.find((x) => x.id === 'bad1').kind, 'bad');
+});
+
+test('R3-10b an own Esc named "Stop" next to the built-in 停止: exported in English, it replaces back as both', () => {
+  setLang('zh');
+  const store = memoryStore();
+  const q = new QuickStore(store);
+  const mine = q.add({ kind: 'keys', key: 'escape', mods: [], label: 'Stop' });
+  assert.equal(typeof mine, 'object', String(mine));
+  setLang('en');
+  const json = q.exportJSON();
+  const r = q.importJSON(json, 'replace');
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  assert.equal(r.added, DEFAULT_PRESETS.length + 1);
+  const escs = q.items.filter((x) => x.kind === 'keys' && x.key === 'escape');
+  assert.equal(escs.length, 2);
+  assert.ok(escs.some((x) => x.preset === 'stop' && !x.label) && escs.some((x) => x.label === 'Stop'));
+  // the built-ins come back as built-ins: named in the phone's language
+  setLang('zh');
+  assert.equal(view(escs.find((x) => x.preset)).label, '停止');
+  assert.ok(q.isDefault() === false);
+  setLang('zh');
+});

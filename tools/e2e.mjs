@@ -68,6 +68,10 @@ await page.evaluate(() => {
   window.__acks = [];
   const orig = window.pkmLink.onEvent;
   window.pkmLink.onEvent = (m) => { if (m.t === 'ack') window.__acks.push(m); orig(m); };
+  // what each id was (review 3: the checker matches every text's ack `via` to the text mode)
+  window.__sent = [];
+  const raw = window.pkmLink.raw.bind(window.pkmLink);
+  window.pkmLink.raw = (o) => { if (o.t === 'text' || o.t === 'key') window.__sent.push({ id: o.id, t: o.t, s: o.s, k: o.k }); raw(o); };
 });
 
 const pad = await rect('#pad');
@@ -212,5 +216,6 @@ const systemWide = keysSent.filter((k) => (k.mods.includes('ctrl') && !k.mods.in
   || (k.mods.includes('cmd') && ['tab', 'space'].includes(k.k)) || (k.mods.includes('cmd') && k.mods.includes('shift') && ['3', '4', '5'].includes(k.k)));
 
 const acks = await page.evaluate(() => window.__acks.map((a) => ({ id: a.id, ok: a.ok, via: a.via, us: a.us, latency: a.latency })));
-console.log(JSON.stringify({ v2, steps, sentWhileComposing, ackBeforeSend, ackAfterSend, acks, keysSent, systemWideSent: systemWide.length, console: log.slice(-20), ms: Date.now() - t0 }));
+const sent = await page.evaluate(() => window.__sent);
+console.log(JSON.stringify({ v2, steps, sentWhileComposing, ackBeforeSend, ackAfterSend, acks, sent, keysSent, systemWideSent: systemWide.length, console: log.slice(-20), ms: Date.now() - t0 }));
 await browser.close();

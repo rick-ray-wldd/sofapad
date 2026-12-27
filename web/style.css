@@ -482,6 +482,7 @@ button:active, button.active { background: var(--key-active); }
 .primary { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
 .danger { height: 48px; font-size: 16px; border-radius: 14px; background: var(--bad-soft); color: var(--bad-text); font-weight: 600; }
 .msg { min-height: 1.4em; margin: 0; color: var(--warn-ink); }
+#ioMsg { white-space: pre-line; max-height: 12em; overflow-y: auto; }
 .settings label { display: flex; flex-direction: column; gap: 6px; color: var(--text); }
 .settings label.row { flex-direction: row; align-items: center; gap: 10px; }
 .settings output { color: var(--muted); font-variant-numeric: tabular-nums; }

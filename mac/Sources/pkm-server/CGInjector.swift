@@ -299,22 +299,31 @@ final class CGInjector: InputInjector {
                     item.types.compactMap { t in item.data(forType: t).map { (t, $0) } }
                 }
             }
-            pb.clearContents()
-            let item = NSPasteboardItem()
-            item.setString(text, forType: .string)
-            item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-            item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-            guard pb.writeObjects([item]) else {
-                // nothing to paste: no ⌘V (it would paste whatever was there), and the phone gets a negative ack;
-                // what the clipboard held goes back at once
-                self.failed("clipboard")
+            let back = { () -> (ok: Bool, count: Int) in
                 pb.clearContents()
-                let back = saved.map { pairs -> NSPasteboardItem in
+                let items = saved.map { pairs -> NSPasteboardItem in
                     let it = NSPasteboardItem()
                     for (t, d) in pairs { it.setData(d, forType: t) }
                     return it
                 }
-                if !back.isEmpty { pb.writeObjects(back) }
+                let ok = items.isEmpty || pb.writeObjects(items)
+                return (ok, pb.changeCount)
+            }
+            // SOFA-14 review 3: the item is made and checked before the clipboard is cleared; a failed write puts the
+            // old clipboard back (and says if it could not); no ⌘V then — it would paste whatever was there
+            let why = ClipboardSteps.put(prepare: { () -> NSPasteboardItem? in
+                let item = NSPasteboardItem()
+                guard item.setString(text, forType: .string), item.string(forType: .string) == text else { return nil }
+                _ = item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+                _ = item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+                return item
+            }, replace: { item in
+                pb.clearContents()
+                return pb.writeObjects([item])
+            }, putBack: back, changeCount: { pb.changeCount })
+            if let why {
+                self.failed(why)
+                if why == "clipboard-lost" { self.log("paste: the clipboard could not be put back") }
                 return
             }
             let ours = pb.changeCount
@@ -323,13 +332,9 @@ final class CGInjector: InputInjector {
             DispatchQueue.main.asyncAfter(deadline: .now() + self.pasteRestoreDelay) {
                 // a newer paste or something the user copied: leave it (the newer paste restores later)
                 guard self.clipboardKeeper.shouldRestore(ours: ours, now: pb.changeCount) else { return }
-                pb.clearContents()
-                let items = saved.map { pairs -> NSPasteboardItem in
-                    let it = NSPasteboardItem()
-                    for (t, d) in pairs { it.setData(d, forType: t) }
-                    return it
+                if !ClipboardSteps.restore(putBack: back, changeCount: { pb.changeCount }) {
+                    self.log("paste: the clipboard could not be put back after ⌘V")
                 }
-                if !items.isEmpty { pb.writeObjects(items) }
             }
         }
         if Thread.isMainThread { work() } else { DispatchQueue.main.sync(execute: work) }

@@ -1,7 +1,7 @@
 {
  "web": "after",
- "pass": 62,
- "total": 62,
+ "pass": 80,
+ "total": 80,
  "results": [
   {
    "name": "A1 繼續：Mac 還沒確認文字時，手機沒有送出 Enter",
@@ -249,6 +249,78 @@
   },
   {
    "name": "L 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "M 等 ACK 時開始注音組字 →「甲」不按 Enter（選好的字不會跑到 Enter 後面）",
+   "ok": true
+  },
+  {
+   "name": "M 畫面說明沒有按 Enter",
+   "ok": true
+  },
+  {
+   "name": "M 等 ACK 時插入多字文字（頁面還沒送出）→「甲」不按 Enter（文字不會落到 Enter 後面）",
+   "ok": true
+  },
+  {
+   "name": "M 等 ACK 時放開拖曳鎖定（左鍵放開）→ 不按 Enter",
+   "ok": true
+  },
+  {
+   "name": "M 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "N 整段送出＋自動 Enter：Mac 回文字的 ACK 之後才送 Enter",
+   "ok": true
+  },
+  {
+   "name": "N Mac 回「沒送出」→ 不按 Enter",
+   "ok": true
+  },
+  {
+   "name": "N 草稿放回框裡",
+   "ok": true
+  },
+  {
+   "name": "N 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "O Mac 沒有回應「甲」→ 等候逾時，不按 Enter",
+   "ok": true
+  },
+  {
+   "name": "O 畫面說明 Mac 沒有回應、沒有按 Enter",
+   "ok": true
+  },
+  {
+   "name": "O 佇列沒有卡住：後面的「乙」照常送出（文字＋Enter）",
+   "ok": true
+  },
+  {
+   "name": "O 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "P 存著的一列有 {\"toString\":0} 這種欄位 → 頁面照常啟動、連上",
+   "ok": true
+  },
+  {
+   "name": "P 那兩項停用（⚠），好的那項照常",
+   "ok": true
+  },
+  {
+   "name": "P 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "Q 六個項目都不能用 → 六個原因都列出來（不是只有前三個）",
+   "ok": true
+  },
+  {
+   "name": "Q 沒有頁面錯誤",
    "ok": true
   }
  ]

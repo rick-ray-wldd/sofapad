@@ -57,25 +57,43 @@ repeats, one cursor pad / select switch and room in memory first, says why for e
 this row" stays damaged until the row is really saved. A lone letter 4.5.2 saved can be renamed and exported and
 imported; an empty row is a good backup to replace with; a built-in added back alone checks its dictionary text.
 
+**Third review**: an Enter waiting for its text's ack is also dropped when Ray starts composing, types text the page
+holds back for a moment (a QuickType word, dictation), or lets go of drag lock; and when no ack comes in 15 s
+(`timeout`, said on the page; the next shortcut is not held up). Batch's automatic Enter goes only after the text's
+ack on the same connection, with nothing sent in between; a text not sent comes back in the box. A saved row or an
+import with a field of the wrong type (`{"kind":{"toString":0}}`) no longer stops the page or the import: every
+field's type is checked before it is shown in a reason. A built-in is used only as what it is (a key built-in on a
+text item is refused: it sent its dictionary key), through one resolution for check, cleaning and sending. A text or
+name with half a surrogate pair (the Mac cannot read it, and answered without an id) is refused. Fixing a turned-off
+entry checks room. An export keeps each built-in's `preset` and only Ray's own names (`own: true`), so a built-in
+停止 next to Ray's own Esc named "Stop" goes out in English and replaces back as two buttons. Import shows every
+entry's reason, not the first three.
+
 **The Mac app** (the only change there): when it knows a `text` or `key` did not go out — no Accessibility
 permission, an event it could not make or that the end-to-end guard held back, a clipboard it could not write — the
-ack is `ok: false` with `err: "permission"` or `err: "inject"` (and `why`), so no Enter follows; a failed clipboard
-write puts the old clipboard back at once. An ok ack still says only that the Mac sent the text on: it cannot see
+ack is `ok: false` with `err: "permission"` or `err: "inject"` (and `why`), so no Enter follows. Third review: every
+refusal (late, locked, too long, unknown key, permission, inject) is kept per id — the same id again gets the same
+answer, not `ok`, and the id joins `skipped`, so a phone that lost the ack hears of it when it logs in again. A paste
+makes and checks its clipboard item before clearing the clipboard; a failed write puts the old clipboard back, tries
+again only while nothing else wrote to it, and says `clipboard-lost` (and logs it) when it could not. An ok ack still says only that the Mac sent the text on: it cannot see
 whether the window in front took it. A text shortcut is one acked `text` message, Enter one acked `key`, as before.
 
 `docs/INSTALL.md` names no version (`SofaPad-<version>-macOS.zip`): `tools/package.sh` writes this version into the
 zip's copy and stops if another version's file name is left; `tools/release.sh` stops if the guide names one (the
 GitHub notes link to it at the tag).
 
-Tests: `web/test/quick.test.mjs` (23: defaults, messages, add / change / delete / undo / reorder / save, validation,
+Tests: `web/test/quick.test.mjs` (28: defaults, messages, add / change / delete / undo / reorder / save, validation,
 the list, export / import, 4.5.x conversion with old data byte for byte, more than 40 items, and both reviews'
 cases); `tools/sofa14-remote.mjs` (51, in the page); `tools/sofa14-review.mjs` (both reviews' cases in the page, with
 the connection routed through the test; `--web` runs them on another copy of the page, and they fail on the page
 before each fix); `tools/sofa14-mixed.mjs` (4.5.2 and 5.0 apps and pages, both ways); `SOFA14Tests.swift`
-(`TextPlanner`: a one-line text plans to the same characters with no key press, `\n` and `\t` to key presses; and
-the Mac's negative acks); `tools/e2e.mjs` makes its test keys in the new editor and `tools/e2e.sh` runs on a real Mac
+(`TextPlanner`: a one-line text plans to the same characters with no key press, `\n` and `\t` to key presses; the
+Mac's negative acks, a refusal kept per id, and the clipboard steps of a paste); `tools/test/macproc.test.mjs` (the
+mixed test's process start / stop: an app that already ended, never started or ignores SIGTERM); `tools/e2e.mjs` makes its test keys in the new editor and `tools/e2e.sh` runs on a real Mac
 with `PKM_E2E_TEXT_MODE=type` or `paste` — the probe pastes through an Edit menu (⌘V and ⌘A by key code, so 注音
-does not hide them), logs every change of its text box, and saves and puts back the clipboard; the browser suites
+does not hide them), logs every change of its text box, and saves the clipboard — at the end it puts it back only
+over SofaPad's own item, and the checker requires SofaPad to have put it back first; every text's ack must show the
+chosen way (`via`), and a text then Enter must show the Return key before the newline; the browser suites
 follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
 `tools/pkm23-layout.mjs` tested 4.x's row editor and ⌘ panel and are retired; `tools/release.sh` runs
 `tools/sofa14-remote.mjs` and `tools/sofa14-review.mjs` with the other browser suites.

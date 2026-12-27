@@ -167,6 +167,8 @@ const wsURL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.h
 let followMark = readMark(location.search);
 if (followMark) history.replaceState(null, '', cleanURL(location.href));
 const link = new Link({ url: wsURL, store, onState, onEvent, onHello, deviceName });
+// browser tests only: a shorter wait for an ack (pkm.dev.ackms); nothing in the page sets it
+{ const ms = Number(store.get('dev.ackms')); if (ms > 0) link.ackTimeoutMs = ms; }
 window.pkmLink = link; // for tests and the latency page
 
 const dot = $('dot');
@@ -795,7 +797,8 @@ async function runQuickText(it, tapped) {
     if (!r.ok) {
       // the first step not sent: the page already said "not sent" / "refused"; the ⏎ left out is said here
       // ('inject' / 'permission': the Mac's own words already say no ⏎ followed)
-      if (i < msgs.length - 1 && !['notsent', 'inject', 'permission'].includes(r.err)) note(() => t('note.quick.noEnter', { label }), 6000);
+      if (r.err === 'timeout') note(() => t('note.quick.timeout', { label }), 8000);
+      else if (i < msgs.length - 1 && !['notsent', 'inject', 'permission'].includes(r.err)) note(() => t('note.quick.noEnter', { label }), 6000);
       return;
     }
   }
@@ -1009,7 +1012,8 @@ $('exportBtn').addEventListener('click', () => {
 });
 function doImport(mode) {
   const r = quick.importJSON($('ioText').value, mode);
-  const why = r.reasons && r.reasons.length ? ' ' + r.reasons.slice(0, 3).join(' ') + (r.reasons.length > 3 ? ' …' : '') : '';
+  // every entry's reason, one a line (the box scrolls when there are many)
+  const why = r.reasons && r.reasons.length ? '\n' + r.reasons.join('\n') : '';
   $('ioMsg').textContent = (r.error ? t('io.failed', { error: r.error }) : t('io.imported', r)) + why;
   quickChanged(null);
 }
@@ -1317,6 +1321,8 @@ document.addEventListener('visibilitychange', () => {
 });
 input.addEventListener('compositionstart', () => {
   inputLog.add('compstart', { len: input.value.length });
+  // Live: what is being composed goes to the Mac once chosen; a shortcut's ⏎ still waiting must not come first
+  if (settings.mode === 'live') link.touch();
   checkGhost();
   if (settings.mode === 'live') live.compositionStart();
   else live.mirror.compositionStart();
@@ -1348,6 +1354,8 @@ function undoBlocked(e) {
   note(() => t('note.undo'), 5000);
 }
 input.addEventListener('input', (e) => {
+  // Live: typed text goes out soon (some only after a short wait): a shortcut's ⏎ still waiting must not follow it
+  if (settings.mode === 'live') link.touch();
   autosize();
   inputLog.add('input', { type: e.inputType, data: clip(e.data), len: input.value.length, comp: e.isComposing, tail: input.value.slice(-16) });
   if (isHistory(e) || (document.activeElement !== input && !closing)) {
@@ -1407,10 +1415,43 @@ function sendBuffered() {
     if (text) note(() => t('note.bufferOffline'), 5000);
     return;
   }
-  if (text) link.sendReliable({ t: 'text', s: text, at: Date.now() });
-  if (settings.enterAfter) link.sendReliable({ t: 'key', k: 'enter', mods: [], at: Date.now() });
+  if (!text) {
+    if (settings.enterAfter) link.sendReliable({ t: 'key', k: 'enter', mods: [], at: Date.now() });
+    haptic();
+    return;
+  }
+  // SOFA-14 review 3: ⏎ only once the Mac acked the text, on this connection, with nothing sent in between — like a
+  // text shortcut. The draft leaves the box now (as before); when the text did not go out it comes back.
+  const session = link.session;
+  const pending = link.sendAcked({ t: 'text', s: text, at: Date.now() });
+  const seq = link.outSeq;
   clearSent(text);
   haptic();
+  pending.then((r) => {
+    if (!r.ok) {
+      batchDraftBack(text, r.err);
+      return;
+    }
+    if (!settings.enterAfter) return;
+    if (link.session !== session || link.state !== 'ready') return;
+    if (link.outSeq !== seq) { note(() => t('note.batch.enterCancelled'), 6000); return; }
+    link.sendReliable({ t: 'key', k: 'enter', mods: [], at: Date.now() }, { chain: true });
+  });
+}
+
+/** A Batch text that did not go out: back in the box if it is empty (else said), so 送出 can send it on purpose. */
+function batchDraftBack(text, err) {
+  if (err === 'closed') return;   // the reconnect says it, and puts it back ('undelivered')
+  if (settings.mode !== 'live' && !input.value) {
+    input.value = text;
+    lastSeen = text;
+    guard.forget();
+    autosize();
+    updateLayout();
+    note(() => t(err === 'timeout' ? 'note.batch.timeoutBack' : 'note.batch.back'), 8000);
+  } else {
+    note(() => t('note.batch.notBack', { text: text.length > 24 ? text.slice(0, 24) + '…' : text }), 9000);
+  }
 }
 // The 送出 button also closes the keyboard first: that ends iOS dictation, so it cannot put the text back (I-24).
 // While the input method is composing, the characters picked are only in the box once it has committed them: wait for

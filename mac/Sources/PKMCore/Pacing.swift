@@ -61,3 +61,27 @@ public struct ClipboardKeeper<Snapshot> {
         return true
     }
 }
+
+/// SOFA-14 review 3: the steps of a paste that touch the clipboard, apart from NSPasteboard so they can be tested.
+public enum ClipboardSteps {
+    /// Puts the text's item on the clipboard. The item is made, and checked, before the clipboard is cleared: when it
+    /// cannot be made, the clipboard is left untouched. When writing it fails, what the clipboard held goes back.
+    /// - Returns: nil when the item is on the clipboard; else why not: `clipboard` (nothing lost) or
+    ///   `clipboard-lost` (what the clipboard held could not be put back).
+    public static func put<Item>(prepare: () -> Item?, replace: (Item) -> Bool,
+                                 putBack: () -> (ok: Bool, count: Int), changeCount: () -> Int) -> String? {
+        guard let item = prepare() else { return "clipboard" }
+        if replace(item) { return nil }
+        return restore(putBack: putBack, changeCount: changeCount) ? "clipboard" : "clipboard-lost"
+    }
+
+    /// Puts the saved clipboard back. Tried a second time only while the clipboard is still as the first try left
+    /// it: if anything else wrote to it in between, that is the user's now, and it stays.
+    /// - Returns: whether what it held is back.
+    public static func restore(putBack: () -> (ok: Bool, count: Int), changeCount: () -> Int) -> Bool {
+        let first = putBack()
+        if first.ok { return true }
+        guard changeCount() == first.count else { return false }
+        return putBack().ok
+    }
+}

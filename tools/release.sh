@@ -100,7 +100,7 @@ step "2/7 tests"
 mkdir -p dist
 (cd mac && swift test) > dist/release-swift-test.log 2>&1 || { tail -30 dist/release-swift-test.log; die "swift test failed"; }
 echo "swift test: $(grep -E 'Executed [0-9]+ tests' dist/release-swift-test.log | tail -1 | sed 's/^[[:space:]]*//')"
-(cd web && node --test test/*.test.mjs) > dist/release-node-test.log 2>&1 || { tail -30 dist/release-node-test.log; die "JS unit tests failed"; }
+(cd web && node --test test/*.test.mjs && cd ../tools && node --test test/*.test.mjs) > dist/release-node-test.log 2>&1 || { tail -30 dist/release-node-test.log; die "JS unit tests failed"; }
 echo "node --test: $(grep -E '^ℹ (tests|fail)' dist/release-node-test.log | tr '\n' ' ')"
 if [ "$BROWSER" = 1 ]; then
   [ -d tools/node_modules/playwright-core ] || die "browser tests need (cd tools && npm ci); or --skip-browser-tests"

@@ -12,6 +12,7 @@
 //   node tools/sofa14-mixed.mjs [--old <git ref, default 3718497>]
 import { chromium } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
+import { start as startMac, ready as readyMac, stop as stopMac } from './lib/macproc.mjs';
 import { mkdtempSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,24 +55,19 @@ const port = 30000 + Math.floor(Math.random() * 10000);
 const state = mkdtempSync(join(tmpdir(), 'sofapad-mixed-'));
 let proc = null;
 let log = '';
+// review 3: the process's end is known from its start (tools/lib/macproc.mjs): an old app that already ended, one that
+// fails to start, or one that will not stop ends the wait instead of hanging the run
 async function mac(which) {
   if (proc) {
-    // the timer belongs to this process, and goes when it exits: it can never kill the next one
     const old = proc;
     proc = null;
-    await new Promise((r) => {
-      const timer = setTimeout(() => old.kill('SIGKILL'), 3000);
-      old.once('exit', () => { clearTimeout(timer); r(); });
-      old.kill('SIGTERM');
-    });
+    await stopMac(old);
   }
-  log = '';
-  proc = spawn(which.bin, ['--dry-run', '--no-ui', '--bind', '127.0.0.1', '--port', String(port), '--state-dir', state, '--web-root', which.web], { stdio: ['ignore', 'pipe', 'pipe'] });
-  const on = (d) => { log += d; };
-  proc.stdout.on('data', on);
-  proc.stderr.on('data', on);
-  for (let i = 0; i < 80 && !/配對碼|listening|http:\/\//.test(log); i++) await sleep(100);
+  proc = startMac(which.bin, ['--dry-run', '--no-ui', '--bind', '127.0.0.1', '--port', String(port), '--state-dir', state, '--web-root', which.web]);
+  await readyMac(proc, /配對碼|listening|http:\/\//);
+  log = proc.log;
   await sleep(300);
+  log = proc.log;
 }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -133,7 +129,7 @@ try {
   await ctx.close();
 } finally {
   await browser.close();
-  if (proc) proc.kill('SIGTERM');
+  if (proc) await stopMac(proc).catch((e) => console.error(String(e)));
 }
 const pass = results.filter((r) => r.ok).length;
 mkdirSync(join(ROOT, 'design/evidence'), { recursive: true });
