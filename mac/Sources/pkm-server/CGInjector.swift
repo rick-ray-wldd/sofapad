@@ -32,6 +32,10 @@ final class CGInjector: InputInjector {
     private var cachedPermission: (value: Bool, at: TimeInterval)?
     private var pacer = InjectionPacer()
     private var clipboardKeeper = ClipboardKeeper<[[(NSPasteboard.PasteboardType, Data)]]>()
+    /// The first reason an event of the current `type` / `key` did not go out (SOFA-14 review); see takeFailure().
+    private var failure: String?
+    func takeFailure() -> String? { defer { failure = nil }; return failure }
+    private func failed(_ why: String) { if failure == nil { failure = why } }
 
     init(textMode: TextMode) { self.textMode = textMode }
 
@@ -58,10 +62,11 @@ final class CGInjector: InputInjector {
     var spaceCount: Int? { SystemShortcutCheck.spaceCountNow() }
 
     private func post(_ e: CGEvent?) {
-        guard let e else { return }
+        guard let e else { failed("event"); return }
         if let capture { capture(e); return }
         if let guardCheck, !guardCheck(e) {
             log("e2e guard: target is not the probe, event \(e.type.rawValue) dropped")
+            failed("guard")
             return
         }
         e.post(tap: .cghidEventTap)
@@ -299,7 +304,19 @@ final class CGInjector: InputInjector {
             item.setString(text, forType: .string)
             item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
             item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-            pb.writeObjects([item])
+            guard pb.writeObjects([item]) else {
+                // nothing to paste: no ⌘V (it would paste whatever was there), and the phone gets a negative ack;
+                // what the clipboard held goes back at once
+                self.failed("clipboard")
+                pb.clearContents()
+                let back = saved.map { pairs -> NSPasteboardItem in
+                    let it = NSPasteboardItem()
+                    for (t, d) in pairs { it.setData(d, forType: t) }
+                    return it
+                }
+                if !back.isEmpty { pb.writeObjects(back) }
+                return
+            }
             let ours = pb.changeCount
             self.clipboardKeeper.wrote(changeCount: ours, restoring: saved)
             self.postKey(KeyStroke(keyCode: 0x09, modifiers: [.cmd]))   // ⌘V

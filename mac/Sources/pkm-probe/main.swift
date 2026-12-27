@@ -7,6 +7,9 @@ import AppKit
 //
 //   pkm-probe --seconds 90 --stop-file /path/stop [--restore-pid PID]
 // prints {"ready":…} first and {"final":…} last.
+// SOFA-14 review 2: a ⌘V pastes, through an Edit menu as in any app (the Mac's paste mode can be tested), every change
+// of the text box is printed ({"e":"text","s":…}), and the clipboard is saved first and put back at the end, every
+// type of every item ({"clipboard":…} says whether it was the same before it was put back).
 
 setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -31,6 +34,25 @@ app.setActivationPolicy(.regular)
 let previousApp = arg("--restore-pid").flatMap { pid_t($0) }.flatMap { NSRunningApplication(processIdentifier: $0) }
     ?? NSWorkspace.shared.frontmostApplication
 let savedCursor = CGEvent(source: nil)?.location ?? .zero
+// what the clipboard held before the test, all of it, to put back at the end
+typealias ClipItem = [(NSPasteboard.PasteboardType, Data)]
+func clipboardNow() -> [ClipItem] {
+    (NSPasteboard.general.pasteboardItems ?? []).map { item in item.types.compactMap { t in item.data(forType: t).map { (t, $0) } } }
+}
+func sameClipboard(_ a: [ClipItem], _ b: [ClipItem]) -> Bool {
+    a.count == b.count && zip(a, b).allSatisfy { x, y in x.count == y.count && zip(x, y).allSatisfy { $0.0 == $1.0 && $0.1 == $1.1 } }
+}
+let savedClipboard = clipboardNow()
+
+// an Edit menu: ⌘V and ⌘A reach the text view the way they do in any app
+let mainMenu = NSMenu()
+let editItem = NSMenuItem()
+let editMenu = NSMenu(title: "Edit")
+editMenu.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+editMenu.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+editItem.submenu = editMenu
+mainMenu.addItem(editItem)
+app.mainMenu = mainMenu
 
 let screen = NSScreen.screens.first!.frame          // primary screen (Cocoa coordinates)
 let rect = NSRect(x: screen.midX - 450, y: screen.midY - 300, width: 900, height: 600)
@@ -56,6 +78,18 @@ if #available(macOS 14.0, *) { app.activate() } else { app.activate(ignoringOthe
 
 func finish(_ reason: String) {
     emit(["final": textView.string, "reason": reason])
+    let before = sameClipboard(clipboardNow(), savedClipboard)
+    if !before {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        let items = savedClipboard.map { pairs -> NSPasteboardItem in
+            let it = NSPasteboardItem()
+            for (t, d) in pairs { it.setData(d, forType: t) }
+            return it
+        }
+        if !items.isEmpty { pb.writeObjects(items) }
+    }
+    emit(["clipboard": ["sameBeforeRestore": before, "sameNow": sameClipboard(clipboardNow(), savedClipboard), "items": savedClipboard.count]])
     CGWarpMouseCursorPosition(savedCursor)
     CGAssociateMouseAndMouseCursorPosition(1)
     window.orderOut(nil)
@@ -82,12 +116,23 @@ NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .leftMouse
     }
     let p = CGEvent(source: nil)?.location ?? .zero
     o["x"] = Int(p.x); o["y"] = Int(p.y)
+    // a ⌘V: what the clipboard holds as the paste reads it (a paste that inserts nothing is then explained)
+    // by key code, not by character: with an input method on (注音), the key's own character is not "v"
+    if e.type == .keyDown, e.modifierFlags.contains(.command), e.keyCode == 9 {
+        o["pbLen"] = NSPasteboard.general.string(forType: .string)?.count ?? -1
+        o["menuHas"] = app.mainMenu?.performKeyEquivalent(with: e) ?? false
+        emit(o)
+        return nil   // the menu already did the paste just now (performKeyEquivalent): not a second time
+    }
     emit(o)
-    // Swallow right-click so no context menu pops up, and ⌘-shortcuts other than ⌘A (select all) so the test
-    // window does not beep or run menu items; let everything else through to the text view.
+    // Swallow right-click so no context menu pops up, and ⌘-shortcuts other than ⌘A (select all) and ⌘V (paste) so
+    // the test window does not beep; let everything else through to the text view.
     if e.type == .rightMouseDown || e.type == .rightMouseUp { return nil }
-    if e.type == .keyDown, e.modifierFlags.contains(.command), e.charactersIgnoringModifiers != "a" { return nil }
+    if e.type == .keyDown, e.modifierFlags.contains(.command), e.keyCode != 0, e.keyCode != 9 { return nil }   // 0 = A, 9 = V
     return e
+}
+NotificationCenter.default.addObserver(forName: NSText.didChangeNotification, object: textView, queue: .main) { _ in
+    emit(["e": "text", "s": textView.string])
 }
 
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {

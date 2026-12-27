@@ -37,7 +37,12 @@ ditto "$APP_IN" "$OUT/$NAME/SofaPad.app"
 REPO="https://github.com/rick-ray-wldd/sofapad/blob/main"
 sed -e 's|](\.\./INSTALL\.md)|](INSTALL.md)|g' -e "s|](\.\./\.\./|]($REPO/|g" -e "s|](\.\./|]($REPO/docs/|g" \
   "$NOTES" > "$OUT/$NAME/RELEASE-NOTES.md"
-sed -e "s|](\.\./|]($REPO/|g" "$ROOT/docs/INSTALL.md" > "$OUT/$NAME/INSTALL.md"
+# the guide in the repository fits any version (<version> / <版本>); the copy in the zip names this one (SOFA-14 review 2)
+sed -e "s|](\.\./|]($REPO/|g" -e "s|<version>|$VERSION|g" -e "s|<版本>|$VERSION|g" "$ROOT/docs/INSTALL.md" > "$OUT/$NAME/INSTALL.md"
+if grep -q -e '<version>' -e '<版本>' "$OUT/$NAME/INSTALL.md" || ! grep -q "SofaPad-$VERSION-macOS.zip" "$OUT/$NAME/INSTALL.md" \
+  || grep -oE 'SofaPad-[0-9]+\.[0-9]+\.[0-9]+-macOS' "$OUT/$NAME/INSTALL.md" | grep -qv "SofaPad-$VERSION-macOS"; then
+  echo "INSTALL.md in the package does not name SofaPad-$VERSION-macOS.zip (only)" >&2; exit 1
+fi
 cp "$ROOT/LICENSE" "$OUT/$NAME/LICENSE"
 cp "$APP_IN/Contents/Resources/Sparkle-LICENSE.txt" "$OUT/$NAME/Sparkle-LICENSE.txt"
 # the demo page and its recording scripts (SOFA-9): the page is one offline file, the scripts link to each other

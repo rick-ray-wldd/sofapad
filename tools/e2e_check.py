@@ -21,6 +21,17 @@ moved = [e for e in events if e["e"] == "moved"]
 ldown = [e for e in events if e["e"] == "ldown"]
 times = (out / "times.txt").read_text()
 front = dict(l.split(" ", 2)[1:] for l in times.splitlines() if l.startswith("front "))
+mode = next((l.split(" ", 1)[1] for l in times.splitlines() if l.startswith("text-mode ")), "auto")
+# SOFA-14 review 2: the text box's own changes (typed or pasted), in order, and the clipboard at the end
+texts = [e["s"] for e in events if e["e"] == "text"]
+clip = next((p["clipboard"] for p in probe if "clipboard" in p), None)
+
+def return_after(piece):
+    """The box ended with `piece`, and the next change added a Return right after it (text first, then Enter)."""
+    for i, t in enumerate(texts):
+        if t.endswith(piece):
+            return any(u == t + "\n" for u in texts[i + 1:i + 3])
+    return False
 v2 = bool(driver.get("v2"))
 keys = [e for e in events if e["e"] == "key"]
 CMD, OPT = 0x100000, 0x80000
@@ -42,7 +53,12 @@ checks = {
     f"Mac 文字框內容 = {expected_text!r}": final.get("final") == expected_text,
     "所有 ack ok": bool(driver.get("acks")) and all(a.get("ok") for a in driver["acks"]),
     "快捷鍵列（在編輯器新增）⌥⌘K → probe 收到 ⌥⌘K": any(k["code"] == 40 and k["flags"] & CMD and k["flags"] & OPT for k in keys),
-    "快捷鍵列的文字＋Enter：先打完文字才收到 Return（文字之後才有換行）": (lambda i: i >= 0 and ("\r" in plain[i:] or "\n" in plain[i:]))(plain.find(" +enter")),
+    "快捷鍵列的文字＋Enter：文字框先出現「 +enter」，下一次變更才加上換行": return_after(" +enter"),
+    "快捷鍵列的純文字「 +text」進了文字框、後面沒有換行": any(t.endswith(" +text") for t in texts) and not return_after(" +text"),
+    f"文字方式 {mode}：" + ("每段文字都用 ⌘V 貼上" if mode == "paste" else "沒有用 ⌘V（逐字鍵入）" if mode == "type" else "自動"):
+        (sum(1 for k in keys if k["code"] == 9 and k["flags"] & CMD) >= 5) if mode == "paste"
+        else (not any(k["code"] == 9 and k["flags"] & CMD for k in keys)) if mode == "type" else True,
+    "剪貼簿：測試後和測試前一樣（probe 先存、最後比對並還原）": bool(clip) and clip.get("sameNow") is True,
     "前景檢查沒有擋到任何事件（全部在 probe 上）": "event" not in server or "dropped" not in server,
     "游標與前景 App 已恢復": any("restored" in p for p in probe),
     "原本的前景 App 有記下來（不是 probe 自己）": ready.get("previous") not in ("", None, "local.ray.phonekeymouse.probe"),
@@ -50,7 +66,7 @@ checks = {
 }
 if v2:
     checks.update({
-        "v1 的打字內容在 ⌘A 之前都打進去了（你好， Hello／整段送出測試 OK +text +enter）": "你好， Hello" in plain and "整段送出測試 OK" in plain and "+text" in plain,
+        "v1 的打字內容在 ⌘A 之前都打進去了（你好， Hello／整段送出測試 OK +text +enter）": any("你好， Hello" in t and "整段送出測試 OK" in t and "+text" in t for t in texts),
         "捏合放大 → probe 收到 ⌘=": any(k["chars"] == "=" and k["flags"] & CMD for k in keys),
         "捏合縮小 → probe 收到 ⌘-": any(k["chars"] == "-" and k["flags"] & CMD for k in keys),
         "快捷鍵列 ⌘A 全選（4.5.2 編輯鍵一鍵加回）→ probe 收到 ⌘A，接著打的字取代全部": any(k["code"] == 0 and k["flags"] & CMD for k in keys) and final.get("final") == "v2 OK",

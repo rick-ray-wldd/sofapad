@@ -58,7 +58,9 @@ if ! echo "$READY" | grep -q '"front":true'; then
 fi
 PID=$(echo "$READY" | python3 -c 'import sys,json; print(json.load(sys.stdin)["pid"])')
 PORT=$(python3 -c 'import random; print(random.randint(30000,40000))')
-"$BIN/pkm-server" --no-ui --bind 127.0.0.1 --port "$PORT" --state-dir "$OUT/state" --e2e-guard-pid "$PID" \
+# PKM_E2E_TEXT_MODE=type|paste|auto: how the Mac puts text in (SOFA-14 review 2: run type and paste apart)
+echo "text-mode ${PKM_E2E_TEXT_MODE:-auto}" >> "$OUT/times.txt"
+"$BIN/pkm-server" --no-ui --bind 127.0.0.1 --port "$PORT" --state-dir "$OUT/state" --e2e-guard-pid "$PID" --text-mode "${PKM_E2E_TEXT_MODE:-auto}" \
   --web-root "$ROOT/web" > "$OUT/server.log" 2>&1 &
 SERVER=$!
 for i in $(seq 1 50); do grep -q '配對碼：[0-9]' "$OUT/server.log" 2>/dev/null && break; sleep 0.1; done

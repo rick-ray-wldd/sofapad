@@ -1,7 +1,7 @@
 {
  "web": "after",
- "pass": 42,
- "total": 42,
+ "pass": 62,
+ "total": 62,
  "results": [
   {
    "name": "A1 繼續：Mac 還沒確認文字時，手機沒有送出 Enter",
@@ -169,6 +169,86 @@
   },
   {
    "name": "F 橫拿＋鍵盤：沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "G 慢 ACK 下連點「甲」「乙」→ 甲文字、甲 Enter、乙文字、乙 Enter（不交錯）",
+   "ok": true
+  },
+  {
+   "name": "G Mac 的 log 也是這個順序",
+   "ok": true
+  },
+  {
+   "name": "G 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "H 等 ACK 時即時打字 →「甲」的 Enter 取消",
+   "ok": true
+  },
+  {
+   "name": "H 排在後面的「乙」也不送（它是在打字之前點的）",
+   "ok": true
+  },
+  {
+   "name": "H 畫面說明沒有送出／沒有按 Enter",
+   "ok": true
+  },
+  {
+   "name": "H 等 ACK 時點觸控板（左鍵，可能切窗）→ 不按 Enter",
+   "ok": true
+  },
+  {
+   "name": "H 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "J 組字中排隊的「/指令」，斷線重連後才選好字 → 不送「/」",
+   "ok": true
+  },
+  {
+   "name": "J 重新連上後，畫面說明排隊的「/指令」沒有送出",
+   "ok": true
+  },
+  {
+   "name": "J 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "K 不合規的項目（Tab、enter:\"false\"）顯示成停用（⚠）",
+   "ok": true
+  },
+  {
+   "name": "K 點它不送任何東西（沒有 Tab、沒有多的 Enter）",
+   "ok": true
+  },
+  {
+   "name": "K 畫面說明停用的原因",
+   "ok": true
+  },
+  {
+   "name": "K 原本存的值沒動",
+   "ok": true
+  },
+  {
+   "name": "K 其他項目照常",
+   "ok": true
+  },
+  {
+   "name": "K 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "L Mac 回「注入失敗」（負 ACK）→ 沒有送 Enter",
+   "ok": true
+  },
+  {
+   "name": "L 畫面用話說明 Mac 沒能送出",
+   "ok": true
+  },
+  {
+   "name": "L 沒有頁面錯誤",
    "ok": true
   }
  ]

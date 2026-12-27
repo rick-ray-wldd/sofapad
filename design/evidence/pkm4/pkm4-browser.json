@@ -22,7 +22,7 @@
  {
   "name": "Mac 不回應（連線卡住）：手機 6 秒內發現、顯示重新連線中",
   "ok": true,
-  "detail": "5970 ms"
+  "detail": "6006 ms"
  },
  {
   "name": "Mac 恢復後自動連上，斷線時打的字沒有補送",
@@ -36,8 +36,8 @@
  },
  {
   "name": "timing",
-  "noticedMs": 5970,
-  "readyAgainMs": 6370
+  "noticedMs": 6006,
+  "readyAgainMs": 6386
  },
  {
   "name": "整段模式、沒連上時按送出：字留在輸入框，什麼都不送",

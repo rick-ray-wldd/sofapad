@@ -12,6 +12,12 @@
 //     and takes the tap with the keyboard down
 //  F. drag lock on, then typing (portrait, landscape, landscape keyboard): 放開 is there and releases the button;
 //     the Mac's name (reconnect) and ⌄ are there too
+// Review round 2:
+//  G. two text + ⏎ shortcuts tapped quickly while the Mac answers late: A text, A ⏎, B text, B ⏎ (page and Mac log)
+//  H. typing, or a tap on the pad, between a text and its ⏎: the ⏎ is dropped, and a shortcut still waiting too
+//  J. 注音 composing, a text shortcut waits, the connection drops: after the reconnect it is not sent
+//  K. a pkm.quick v1 saved with a bad entry (a Tab, enter "false"): shown off, never sent, the saved value kept
+//  L. the Mac could not send a text on (negative ack 'inject'): no ⏎, and the page says it in words
 //   node tools/sofa14-review.mjs [--web DIR]      (--web: another copy of web/, e.g. the page before the fixes)
 import { chromium } from 'playwright-core';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -344,6 +350,144 @@ try {
       check(`F ${name}：點「放開」→ 送出左鍵放開，鎖定解除`, m.some((x) => x.t === 'up' && x.b === 'left') && (await page.getAttribute('#btnLock', 'aria-pressed')) === 'false', JSON.stringify(m));
     }
     check(`F ${name}：沒有頁面錯誤`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ================= REVIEW2: the second code review =================
+  const twoTexts = JSON.stringify({ version: 1, items: [
+    { id: 'g1', kind: 'text', label: '甲', text: 'aaa', enter: true },
+    { id: 'g2', kind: 'text', label: '乙', text: 'bbb', enter: true },
+    { id: 'g3', kind: 'text', label: '/指令', text: '/', enter: false },
+  ] });
+  // the Mac answers every text `ms` late
+  const slowTextAcks = (wsMode, ms) => {
+    const ids = new Set();
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text') ids.add(m.id);
+      if (dir === 'down' && m.t === 'ack' && ids.has(m.id)) { setTimeout(() => api.toPage(m), ms); return 'handled'; }
+      return null;
+    };
+  };
+  const steps = (m) => m.filter((x) => x.t === 'text' || x.t === 'key' || x.t === 'click').map((x) => (x.t === 'text' ? `text ${x.s}` : x.t === 'key' ? `key ${x.k}` : 'click'));
+
+  // ---------------- G. two text + ⏎ shortcuts tapped quickly, slow acks: one after the other ----------------
+  if (want('G')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { quick: twoTexts } });
+    slowTextAcks(wsMode, 500);
+    await sent(page, wsMode);
+    const logBefore = macLog().length;
+    await tapQuick(page, '甲');
+    await sleep(100);
+    await tapQuick(page, '乙');
+    await sleep(2500);
+    const got = steps(await sent(page, wsMode));
+    check('G 慢 ACK 下連點「甲」「乙」→ 甲文字、甲 Enter、乙文字、乙 Enter（不交錯）',
+      JSON.stringify(got) === JSON.stringify(['text aaa', 'key enter', 'text bbb', 'key enter']), JSON.stringify(got));
+    const log = macLog().slice(logBefore).filter((l) => /^(type|key) /.test(l)).map((l) => l.replace(/ mods.*/, ''));
+    check('G Mac 的 log 也是這個順序', JSON.stringify(log) === JSON.stringify(['type "aaa"', 'key 36', 'type "bbb"', 'key 36']), JSON.stringify(log));
+    check('G 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- H. typing / a tap on the pad between a text and its ⏎: the ⏎ is dropped ----------------
+  if (want('H')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { quick: twoTexts } });
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    slowTextAcks(wsMode, 600);
+    await sent(page, wsMode);
+    await tapQuick(page, '甲');
+    await sleep(100);
+    await tapQuick(page, '乙');                 // waits its turn
+    await sleep(100);
+    await page.evaluate(() => window.__type('x'));   // live typing before 甲's text is acked
+    await sleep(2000);
+    let got = steps(await sent(page, wsMode));
+    check('H 等 ACK 時即時打字 →「甲」的 Enter 取消', got.includes('text aaa') && !got.includes('key enter'), JSON.stringify(got));
+    check('H 排在後面的「乙」也不送（它是在打字之前點的）', !got.includes('text bbb'), JSON.stringify(got));
+    check('H 畫面說明沒有送出／沒有按 Enter', /沒有按 Enter|沒有送出/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    // a tap on the pad (a click: may change the window in front)
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await page.evaluate(() => window.__setKeyboard(0));
+    await sleep(300);
+    await sent(page, wsMode);
+    await tapQuick(page, '甲');
+    await sleep(150);
+    await page.tap('#pad');
+    await sleep(1500);
+    got = steps(await sent(page, wsMode));
+    check('H 等 ACK 時點觸控板（左鍵，可能切窗）→ 不按 Enter', got.includes('text aaa') && got.includes('click') && !got.includes('key enter'), JSON.stringify(got));
+    check('H 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- J. 注音 composing, a shortcut waits, the connection drops: the wait is dropped ----------------
+  if (want('J')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { quick: twoTexts } });
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    await page.evaluate(() => window.__composeStart('ㄋㄧˇ'));
+    await sleep(200);
+    await tapQuick(page, '/指令');
+    await sleep(200);
+    wsMode.sockets.at(-1).close();               // the connection drops while 注音 is still composing
+    await sleep(300);
+    const bannerAtDrop = await page.textContent('#banner');
+    await page.waitForFunction(() => document.getElementById('dot').classList.contains('ready'), null, { timeout: 15000 });
+    await sleep(500);
+    const bannerBack = await page.textContent('#banner');
+    await sent(page, wsMode);
+    await page.evaluate(() => window.__composeEnd('ㄋㄧˇ', '你'));
+    await sleep(1200);
+    const got = (await sent(page, wsMode)).filter((x) => x.t === 'text').map((x) => x.s);
+    check('J 組字中排隊的「/指令」，斷線重連後才選好字 → 不送「/」', !got.includes('/'), JSON.stringify(got));
+    // while offline the offline banner has the line; once back, the dropped shortcut is said (not hidden by "reconnected")
+    check('J 重新連上後，畫面說明排隊的「/指令」沒有送出', /\/指令.*沒有送出/.test(bannerBack), JSON.stringify({ bannerAtDrop, bannerBack }));
+    check('J 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- K. a pkm.quick v1 saved by a 5.0 candidate with a bad entry: off, never sent, kept ----------------
+  if (want('K')) {
+    const saved = JSON.stringify({ version: 1, items: [
+      { id: 'k1', kind: 'text', label: '壞的', text: 'a\tb', enter: 'false' },
+      { id: 'k2', kind: 'text', label: '好的', text: 'ok', enter: false },
+    ] });
+    const { ctx, page, errors } = await phone({ stored: { quick: saved } });
+    await sent(page);
+    const sel = '#keyStrip .q-item[data-id="k1"]';
+    const off = await page.evaluate((s) => { const b = document.querySelector(s); return b ? { off: b.classList.contains('off'), text: b.textContent } : null; }, sel);
+    check('K 不合規的項目（Tab、enter:"false"）顯示成停用（⚠）', off && off.off && /⚠/.test(off.text), JSON.stringify(off));
+    await page.evaluate((s) => document.querySelector(s).scrollIntoView({ inline: 'nearest' }), sel);
+    await page.tap(sel, { force: true });   // aria-disabled: Playwright would wait, a finger does not
+    await sleep(500);
+    const m = await sent(page);
+    check('K 點它不送任何東西（沒有 Tab、沒有多的 Enter）', !m.some((x) => x.t === 'text' || x.t === 'key'), JSON.stringify(m));
+    check('K 畫面說明停用的原因', /停用/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    check('K 原本存的值沒動', (await ls(page, 'quick')) === saved);
+    await tapQuick(page, '好的');
+    await sleep(400);
+    check('K 其他項目照常', (await sent(page)).some((x) => x.t === 'text' && x.s === 'ok'));
+    check('K 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- L. the Mac could not send it on: a negative ack in words, no ⏎ ----------------
+  if (want('L')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true });
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && m.s === '繼續') { api.toPage({ t: 'ack', id: m.id, ok: false, err: 'inject', why: 'clipboard' }); return 'handled'; }
+      return null;
+    };
+    await sent(page, wsMode);
+    await tapQuick(page, '繼續');
+    await sleep(700);
+    const m = await sent(page, wsMode);
+    check('L Mac 回「注入失敗」（負 ACK）→ 沒有送 Enter', m.some((x) => x.t === 'text') && !m.some((x) => x.t === 'key'), JSON.stringify(m));
+    check('L 畫面用話說明 Mac 沒能送出', /沒能把它送出去/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    check('L 沒有頁面錯誤', !errors.length, errors.join(' | '));
     await ctx.close();
   }
 } finally {

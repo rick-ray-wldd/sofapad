@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { QuickStore, DEFAULT_PRESETS, EDIT_SET, MAX_ITEMS, catalog, messages, view, normalize, fromV45, sameContent } from '../js/quick.js';
+import { QuickStore, DEFAULT_PRESETS, EDIT_SET, MAX_ITEMS, catalog, messages, view, normalize, fromV45, sameContent, problem } from '../js/quick.js';
 import { setLang } from '../js/i18n.js';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
@@ -215,11 +215,14 @@ test('a 4.2 key row never changed counts as untouched; a broken quick list is sh
   assert.equal(q.damaged, 'damaged');
   assert.ok(q.isDefault());
   assert.equal(s.get('quick'), '{"version":1,', 'the broken value is left as it was');
-  // a saved list with junk in it: the junk is dropped, the rest stays
-  const s2 = memoryStore({ quick: JSON.stringify({ version: 1, items: [{ id: 'x1', kind: 'keys', key: 'f5' }, { kind: 'keys', key: '??' }, { kind: 'cell', cell: 'x:caret' }, { kind: 'cell', cell: 'x:caret' }] }) });
+  // a saved list with junk in it (REVIEW2 item 4): the junk is kept as it was but turned off, the rest works
+  const saved2 = JSON.stringify({ version: 1, items: [{ id: 'x1', kind: 'keys', key: 'f5' }, { kind: 'keys', key: '??' }, { kind: 'cell', cell: 'x:caret' }, { kind: 'cell', cell: 'x:caret' }] });
+  const s2 = memoryStore({ quick: saved2 });
   const q2 = new QuickStore(s2);
   assert.equal(q2.migrated, null);
-  assert.deepEqual(q2.items.map((x) => x.kind === 'cell' ? x.cell : x.key), ['f5', 'x:caret']);
+  assert.deepEqual(q2.items.filter((x) => x.kind !== 'bad').map((x) => x.kind === 'cell' ? x.cell : x.key), ['f5', 'x:caret']);
+  assert.equal(q2.disabled, 2);
+  assert.equal(s2.get('quick'), saved2, 'nothing written on start');
 });
 
 test('reset and isDefault; sameContent ignores names', () => {
@@ -320,14 +323,14 @@ test('R1-7 import: only SofaPad exports of a known version; booleans, lengths an
   r = q.importJSON(wrap([{ kind: 'text', text: long, enter: false }]));
   assert.equal(r.added, 0);
   assert.match(r.reasons[0], /文字太長（2002 個字/);
-  r = q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }]));
-  assert.equal(r.added, 0);
-  assert.match(r.reasons[0], /需要|修飾|⌘/, r.reasons[0]);
-  r = q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }, { kind: 'text', text: 'ok', enter: true }]), 'replace');
+  r = q.importJSON(wrap([{ kind: 'keys', key: '??', mods: [] }, { kind: 'text', text: 'ok', enter: true }]), 'replace');
   assert.ok(r.error, 'replace with one bad entry: refused as a whole');
   assert.equal(q.items.length, n);
   assert.equal(q.add({ kind: 'text', text: 'x'.repeat(2001), enter: false }), '文字太長（2001 個字，最多 2000 個）', 'the form: the same rule');
-  assert.equal(q.add({ kind: 'keys', key: 'q', mods: [] }), q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }])).reasons[0].replace(/^第 1 個：|。$/g, ''), 'form and import: the same words');
+  assert.equal(q.add({ kind: 'text', text: 'a\tb', enter: false }), q.importJSON(wrap([{ kind: 'text', text: 'a\tb', enter: false }])).reasons[0].replace(/^第 1 個：|。$/g, ''), 'form and import: the same words');
+  // a lone letter: never made in the form, but one that exists (4.5.2 saved it) comes back from an export (REVIEW2 item 8)
+  assert.match(q.add({ kind: 'keys', key: 'q', mods: [] }), /需要|修飾|⌘/);
+  assert.equal(q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }])).added, 1);
 });
 
 test('R1-8 pkm.quick damaged or from a newer version: never overwritten; edits refused until「改用這一列」keeps a copy', () => {
@@ -364,4 +367,113 @@ test('R1-8 a write the phone refuses (storage full): the change is undone and th
   assert.equal(JSON.stringify(q.items), before, 'delete undone');
   assert.ok(!q.reset() || q.isDefault());
   assert.equal(s.get('quick'), saved, 'the saved row is what it was: a reload shows what the editor shows');
+});
+
+// ---------- REVIEW2 (second code review of the candidate): each of these fails on the page before its fix ----------
+const wrap2 = (items, extra = {}) => JSON.stringify({ app: 'sofapad', type: 'quick', version: 1, ...extra, items });
+
+test('R2-4 a saved pkm.quick v1 is checked when read: a bad entry is turned off, never sent, kept as it was', () => {
+  setLang('zh');
+  const saved = JSON.stringify({ version: 1, items: [
+    { id: 'a1', kind: 'text', text: 'a\tb', enter: 'false' },   // a 5.0 candidate could save this
+    { id: 'a2', kind: 'text', text: 'ok', enter: true },
+    { id: 'a3', kind: 'keys', key: 'q', mods: [] },              // 4.5.2's lone letter: still fine
+  ] });
+  const s = memoryStore({ quick: saved });
+  const q = new QuickStore(s);
+  const bad = q.get('a1');
+  assert.equal(bad.kind, 'bad');
+  assert.equal(messages(bad), null, 'nothing to send: no Tab, no extra Enter');
+  assert.match(view(bad).detail, /換行|Tab|控制/);
+  assert.equal(q.disabled, 1);
+  assert.equal(q.get('a3').kind, 'keys');
+  assert.equal(s.get('quick'), saved, 'read only');
+  // another change saves the row: the turned-off entry goes back exactly as it was
+  assert.ok(typeof q.add({ kind: 'text', text: 'new', enter: false }) === 'object');
+  assert.deepEqual(JSON.parse(s.get('quick')).items[0], { id: 'a1', kind: 'text', text: 'a\tb', enter: 'false' });
+  // fixed in the form: it works again
+  const fixed = q.update('a1', { kind: 'text', text: 'a b', enter: false });
+  assert.equal(fixed.kind, 'text');
+  assert.equal(problem(fixed, { lone: true }), null);
+});
+
+test('R2-6 replace writes once; 改用這一列 stays damaged until the row is really saved', () => {
+  setLang('zh');
+  const s = memoryStore();
+  const q = new QuickStore(s);
+  const saved = s.get('quick');
+  let writes = 0;
+  const set = s.set.bind(s);
+  s.set = (k, v) => { writes++; return writes === 2 ? false : set(k, v); };   // the 2nd write of a replace fails
+  const r = q.importJSON(wrap2([{ kind: 'text', label: 'A', text: 'a', enter: false }, { kind: 'text', label: 'B', text: 'b', enter: true }]), 'replace');
+  assert.equal(writes, 1, 'one write');
+  assert.ok(!r.error);
+  assert.deepEqual(JSON.parse(s.get('quick')).items.map((x) => x.label), ['A', 'B'], 'what the editor shows is what is saved');
+  // adopt: the .bak is written, the row is not → still damaged, the warning stays
+  const s2 = memoryStore({ quick: '{"version":1,' });
+  const q2 = new QuickStore(s2);
+  const set2 = s2.set.bind(s2);
+  s2.set = (k, v) => (k === 'quick' ? false : set2(k, v));
+  assert.equal(q2.adopt(), false);
+  assert.equal(q2.damaged, 'damaged');
+  assert.equal(s2.get('quick'), '{"version":1,');
+  void saved;
+});
+
+test('R2-7 import checks type, room and one pad before writing, with a reason for each entry', () => {
+  setLang('zh');
+  const q = new QuickStore(memoryStore());
+  const n = q.items.length;
+  // 4.x list with a string in it: a reason, no exception
+  let r = q.importJSON(JSON.stringify({ app: 'sofapad', type: 'shortcuts', version: 1, items: ['⌘K', { label: 'K', key: 'k', mods: ['cmd'] }] }));
+  assert.equal(r.added, 1);
+  assert.match(r.reasons[0], /^第 1 個/);
+  // enter: null is not true / false
+  r = q.importJSON(wrap2([{ kind: 'text', text: 'x', enter: null }]));
+  assert.equal(r.added, 0);
+  assert.match(r.reasons[0], /true 或 false/);
+  // 151 good entries for replace: refused with the reason, the row stays
+  const many = Array.from({ length: MAX_ITEMS + 1 }, (_, i) => ({ kind: 'text', label: `T${i}`, text: `t${i}`, enter: false }));
+  r = q.importJSON(wrap2(many), 'replace');
+  assert.ok(r.error);
+  assert.match(r.reasons.at(-1), new RegExp(`最多 ${MAX_ITEMS}`));
+  assert.equal(q.items.length, n + 1);
+  // a second cursor pad under another name: refused now (a reload would have dropped it)
+  r = q.importJSON(wrap2([{ kind: 'cell', label: '我的游標', cell: 'x:caret' }]));
+  assert.equal(r.added, 0);
+  assert.match(r.reasons[0], /只能有一個/);
+  assert.match(String(q.add({ kind: 'cell', cell: 'x:caret', label: '另一個' })), /只能有一個/);
+});
+
+test('R2-8 a lone letter that is there can be renamed and goes out and back in an export; an empty row too', () => {
+  setLang('zh');
+  const s = memoryStore({ quick: JSON.stringify({ version: 1, items: [{ id: 'l1', kind: 'keys', key: 'q', mods: [] }] }) });
+  const q = new QuickStore(s);
+  const renamed = q.update('l1', { kind: 'keys', key: 'q', mods: [], label: '小 q' });
+  assert.equal(renamed.label, '小 q', 'rename only');
+  assert.match(String(q.update('l1', { kind: 'keys', key: 'w', mods: [] })), /需要|修飾|⌘/, 'changing it to another lone letter: no');
+  const out = q.exportJSON();
+  const q2 = new QuickStore(memoryStore());
+  assert.equal(q2.importJSON(out, 'replace').added, 1);
+  assert.equal(q2.items[0].key, 'q');
+  // delete everything, export, import that over a full row
+  q2.remove(q2.items[0].id);
+  const empty = q2.exportJSON();
+  const q3 = new QuickStore(memoryStore());
+  const r = q3.importJSON(empty, 'replace');
+  assert.ok(!r.error, r.error);
+  assert.equal(q3.items.length, 0);
+});
+
+test('R2-9 a built-in deleted and added back alone from the list (its text from the dictionary)', () => {
+  setLang('zh');
+  const q = new QuickStore(memoryStore());
+  const cont = q.items.find((x) => x.preset === 'continue');
+  q.remove(cont.id);
+  const tpl = catalog().flatMap((g) => g.items).find((x) => x.preset === 'continue');
+  const r = q.add(tpl);
+  assert.equal(typeof r, 'object', String(r));
+  setLang('en');
+  assert.equal(messages(r)[0].s, 'continue');
+  setLang('zh');
 });

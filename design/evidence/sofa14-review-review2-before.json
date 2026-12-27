@@ -1,0 +1,99 @@
+{
+ "web": "review2-before",
+ "pass": 8,
+ "total": 20,
+ "results": [
+  {
+   "name": "G 慢 ACK 下連點「甲」「乙」→ 甲文字、甲 Enter、乙文字、乙 Enter（不交錯）",
+   "ok": false,
+   "detail": "[\"text aaa\",\"text bbb\",\"key enter\",\"key enter\"]"
+  },
+  {
+   "name": "G Mac 的 log 也是這個順序",
+   "ok": false,
+   "detail": "[\"type \\\"aaa\\\"\",\"type \\\"bbb\\\"\",\"key 36\",\"key 36\"]"
+  },
+  {
+   "name": "G 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "H 等 ACK 時即時打字 →「甲」的 Enter 取消",
+   "ok": false,
+   "detail": "[\"text aaa\",\"text bbb\",\"key enter\",\"text x\",\"key enter\"]"
+  },
+  {
+   "name": "H 排在後面的「乙」也不送（它是在打字之前點的）",
+   "ok": false,
+   "detail": "[\"text aaa\",\"text bbb\",\"key enter\",\"text x\",\"key enter\"]"
+  },
+  {
+   "name": "H 畫面說明沒有送出／沒有按 Enter",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "H 等 ACK 時點觸控板（左鍵，可能切窗）→ 不按 Enter",
+   "ok": false,
+   "detail": "[\"text aaa\",\"click\",\"key enter\"]"
+  },
+  {
+   "name": "H 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "J 組字中排隊的「/指令」，斷線重連後才選好字 → 不送「/」",
+   "ok": false,
+   "detail": "[\"你\",\"/\"]"
+  },
+  {
+   "name": "J 重新連上後，畫面說明排隊的「/指令」沒有送出",
+   "ok": false,
+   "detail": "{\"bannerAtDrop\":\"和 Mac 的連線中斷，正在重新連線…（Mac 上的 SofaPad 要開著，手機和 Mac 要在同一個 Wi-Fi）。斷線時打的字不會補送。\",\"bannerBack\":\"已重新連上 Mac。\"}"
+  },
+  {
+   "name": "J 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "K 不合規的項目（Tab、enter:\"false\"）顯示成停用（⚠）",
+   "ok": false,
+   "detail": "{\"off\":false,\"text\":\"壞的「a\\tb」⏎\"}"
+  },
+  {
+   "name": "K 點它不送任何東西（沒有 Tab、沒有多的 Enter）",
+   "ok": false,
+   "detail": "[{\"t\":\"text\",\"s\":\"a\\tb\",\"at\":1798374513012,\"id\":1,\"sent\":1798374513012,\"_t\":354.2000000476837},{\"t\":\"key\",\"k\":\"enter\",\"mods\":[],\"at\":1798374513027,\"id\":2,\"sent\":1798374513027,\"_t\":369.60000002384186}]"
+  },
+  {
+   "name": "K 畫面說明停用的原因",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "K 原本存的值沒動",
+   "ok": true
+  },
+  {
+   "name": "K 其他項目照常",
+   "ok": true
+  },
+  {
+   "name": "K 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "L Mac 回「注入失敗」（負 ACK）→ 沒有送 Enter",
+   "ok": true
+  },
+  {
+   "name": "L 畫面用話說明 Mac 沒能送出",
+   "ok": false,
+   "detail": "「繼續」的文字沒有送到，所以沒有按 Enter"
+  },
+  {
+   "name": "L 沒有頁面錯誤",
+   "ok": true
+  }
+ ]
+}

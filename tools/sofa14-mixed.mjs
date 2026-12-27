@@ -8,6 +8,7 @@
 //     directions), stays paired, finds its 4.5 rows as they were; 5.0's pkm.quick is left alone
 //  3. at most two reloads for one Mac version: when the reload keeps bringing the same page, it stops and says so
 //     (checked in tools/sofa12-follow.mjs, a cache that keeps answering; not repeated here)
+// It is a dry-run test on 127.0.0.1: one URL, one port, the Mac app replaced under the open page; nothing is typed.
 //   node tools/sofa14-mixed.mjs [--old <git ref, default 3718497>]
 import { chromium } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
@@ -27,8 +28,22 @@ function check(name, ok, detail = '') {
 }
 
 // ---- the 4.5.2 Mac app and page, from git
+// the ref is resolved by git itself (a commit, or the run stops) and no shell is involved: git archive | tar, as
+// argument lists joined by a pipe
+if (OLD_REF.startsWith('-')) throw new Error(`--old: not a git ref: ${OLD_REF}`);
+let OLD_SHA = '';
+try { OLD_SHA = execFileSync('git', ['-C', ROOT, 'rev-parse', '--verify', '--quiet', '--end-of-options', `${OLD_REF}^{commit}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* below */ }
+if (!/^[0-9a-f]{40}$/.test(OLD_SHA)) throw new Error(`--old: not a commit: ${OLD_REF}`);
 const oldDir = mkdtempSync(join(tmpdir(), 'sofapad-old-'));
-execFileSync('bash', ['-c', `git -C "${ROOT}" archive ${OLD_REF} mac web | tar -x -C "${oldDir}"`]);
+await new Promise((res, rej) => {
+  const git = spawn('git', ['-C', ROOT, 'archive', OLD_SHA, 'mac', 'web'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const tar = spawn('tar', ['-x', '-C', oldDir], { stdio: ['pipe', 'inherit', 'inherit'] });
+  git.stdout.pipe(tar.stdin);
+  let left = 2;
+  const done = (name) => (code) => { if (code !== 0) rej(new Error(`${name} exited ${code}`)); else if (--left === 0) res(); };
+  git.on('exit', done('git archive'));
+  tar.on('exit', done('tar'));
+});
 console.log(`building the ${OLD_REF} Mac app in ${oldDir} …`);
 execFileSync('swift', ['build', '--package-path', join(oldDir, 'mac'), '--product', 'pkm-server'], { env: DEV, stdio: ['ignore', 'ignore', 'inherit'] });
 const OLD = { bin: join(oldDir, 'mac/.build/debug/pkm-server'), web: join(oldDir, 'web') };
@@ -40,7 +55,16 @@ const state = mkdtempSync(join(tmpdir(), 'sofapad-mixed-'));
 let proc = null;
 let log = '';
 async function mac(which) {
-  if (proc) { await new Promise((r) => { proc.once('exit', r); proc.kill('SIGTERM'); setTimeout(() => proc.kill('SIGKILL'), 3000).unref(); }); proc = null; }
+  if (proc) {
+    // the timer belongs to this process, and goes when it exits: it can never kill the next one
+    const old = proc;
+    proc = null;
+    await new Promise((r) => {
+      const timer = setTimeout(() => old.kill('SIGKILL'), 3000);
+      old.once('exit', () => { clearTimeout(timer); r(); });
+      old.kill('SIGTERM');
+    });
+  }
   log = '';
   proc = spawn(which.bin, ['--dry-run', '--no-ui', '--bind', '127.0.0.1', '--port', String(port), '--state-dir', state, '--web-root', which.web], { stdio: ['ignore', 'pipe', 'pipe'] });
   const on = (d) => { log += d; };
@@ -87,7 +111,9 @@ try {
   check('1 Mac 換成 5.0 → 頁面自己重新載入成 5.0、連上，不用重新配對', s && !s.pairSheet, JSON.stringify(s));
   check('1 只重新載入一次', navs.length - n0 === 1, JSON.stringify(navs.slice(n0)));
   const quick = s && s.quick ? JSON.parse(s.quick) : null;
-  check('1 新的快捷鍵列由 4.5 的列轉來（⏎、游標、esc、⌘C、←、⌘V）', quick && quick.items.length === 6, s && s.quick);
+  const row = quick ? quick.items.map((x) => (x.kind === 'cell' ? x.cell : `${x.key}/${(x.mods || []).join('+')}`)) : [];
+  check('1 新的快捷鍵列由 4.5 的列轉來，逐項、照順序：⏎、游標板、esc、⌘C、←、⌘V',
+    JSON.stringify(row) === JSON.stringify(['enter/', 'x:caret', 'escape/', 'c/cmd', 'left/', 'v/cmd']), JSON.stringify(row));
   check('1 4.5 的 pkm.layout 原樣保留', s && s.layout === changedLayout);
   const quick5 = s && s.quick;
 
@@ -101,6 +127,8 @@ try {
   check('2 5.0 的 pkm.quick 留著沒被動（再升級時還在）', s && s.quick === quick5);
   await sleep(3000);
   check('2 之後不再重新載入（沒有來回跳）', navs.length - n1 === 1, JSON.stringify(navs.slice(n1)));
+  s = await look();
+  check('2 最後仍是 4.5.2、已配對、在線（綠點）', s && s.version === '4.5.2' && s.paired && s.ready && !s.pairSheet, JSON.stringify(s));
   check('沒有頁面錯誤', !errors.length, errors.join(' | '));
   await ctx.close();
 } finally {
@@ -109,6 +137,6 @@ try {
 }
 const pass = results.filter((r) => r.ok).length;
 mkdirSync(join(ROOT, 'design/evidence'), { recursive: true });
-writeFileSync(join(ROOT, 'design/evidence/sofa14-mixed.json'), JSON.stringify({ old: OLD_REF, pass, total: results.length, results }, null, 1));
+writeFileSync(join(ROOT, 'design/evidence/sofa14-mixed.json'), JSON.stringify({ old: OLD_REF, oldCommit: OLD_SHA, pass, total: results.length, results }, null, 1));
 console.log(`${pass}/${results.length} ${pass === results.length ? 'PASS' : 'FAIL'}`);
 process.exit(pass === results.length ? 0 : 1);

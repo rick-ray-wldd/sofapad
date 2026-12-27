@@ -27,7 +27,8 @@ then own shortcuts that were in no row. A repeat is the same keys without a name
 the same keys under another name (an own "我的 Esc" next to Stop) is a second button. `pkm.layout`, `pkm.shortcuts`
 and `pkm.keyrow` are read and never written, so the 4.5 data stays as it was; a note says once what happened. 4.5
 data that cannot be read gives the default row (said once), never a page that does not start. The page follows the
-Mac app both ways: a 4.5.2 Mac app brings back the 4.5.2 page with its rows (`tools/sofa14-mixed.mjs`).
+Mac app both ways: a 4.5.2 Mac app brings back the 4.5.2 page with its rows (`tools/sofa14-mixed.mjs`, a dry-run test
+on one address).
 
 Also: in Batch mode a draft keeps the text row on screen (Send is one tap away; an offline send shows its text
 stays). The latency is in ⚙︎, and next to the Mac's name only when over 150 ms. Gesture help and full screen (where
@@ -47,15 +48,35 @@ A Batch draft put back in the box (dropped connection, the reload that follows t
 on screen. Drag lock on while typing: "Release" sits next to the Mac's name; typing sideways keeps the Mac's name
 (reconnect) and ⌄.
 
-No change to the Mac app or the protocol: a text shortcut is one acked `text` message, Enter one acked `key`.
+**Second review** (of the candidate): text shortcuts run one at a time to their end (A text, A Enter, B text, B
+Enter), and an Enter is dropped — with every shortcut still waiting — when anything else was sent between its text
+and it (typing, a key, a click or tap on the pad). A shortcut waiting for the composition waits on its connection
+only: dropped, and said, when the link stops being ready. A saved `pkm.quick` v1 is checked when read: an entry that
+fails the check is turned off (⚠, never sent) and written back exactly as it was. Import checks type, content,
+repeats, one cursor pad / select switch and room in memory first, says why for each entry, and writes once; "Use
+this row" stays damaged until the row is really saved. A lone letter 4.5.2 saved can be renamed and exported and
+imported; an empty row is a good backup to replace with; a built-in added back alone checks its dictionary text.
 
-Tests: `web/test/quick.test.mjs` (18: defaults, messages, add / change / delete / undo / reorder / save, validation,
-the list, export / import, 4.5.x conversion with old data byte for byte, more than 40 items, and the review's cases);
-`tools/sofa14-remote.mjs` (51, in the page); `tools/sofa14-review.mjs` (42: the review's cases in the page, with the
-connection routed through the test; `--web` runs them on another copy of the page — 24 of them fail on the page
-before the fixes); `tools/sofa14-mixed.mjs` (4.5.2 and 5.0 apps and pages, both ways); `SOFA14Tests.swift` (a text
-shortcut types the same in the Mac's typing and paste modes); `tools/e2e.mjs` makes its test keys in the new editor;
-the browser suites follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
+**The Mac app** (the only change there): when it knows a `text` or `key` did not go out — no Accessibility
+permission, an event it could not make or that the end-to-end guard held back, a clipboard it could not write — the
+ack is `ok: false` with `err: "permission"` or `err: "inject"` (and `why`), so no Enter follows; a failed clipboard
+write puts the old clipboard back at once. An ok ack still says only that the Mac sent the text on: it cannot see
+whether the window in front took it. A text shortcut is one acked `text` message, Enter one acked `key`, as before.
+
+`docs/INSTALL.md` names no version (`SofaPad-<version>-macOS.zip`): `tools/package.sh` writes this version into the
+zip's copy and stops if another version's file name is left; `tools/release.sh` stops if the guide names one (the
+GitHub notes link to it at the tag).
+
+Tests: `web/test/quick.test.mjs` (23: defaults, messages, add / change / delete / undo / reorder / save, validation,
+the list, export / import, 4.5.x conversion with old data byte for byte, more than 40 items, and both reviews'
+cases); `tools/sofa14-remote.mjs` (51, in the page); `tools/sofa14-review.mjs` (both reviews' cases in the page, with
+the connection routed through the test; `--web` runs them on another copy of the page, and they fail on the page
+before each fix); `tools/sofa14-mixed.mjs` (4.5.2 and 5.0 apps and pages, both ways); `SOFA14Tests.swift`
+(`TextPlanner`: a one-line text plans to the same characters with no key press, `\n` and `\t` to key presses; and
+the Mac's negative acks); `tools/e2e.mjs` makes its test keys in the new editor and `tools/e2e.sh` runs on a real Mac
+with `PKM_E2E_TEXT_MODE=type` or `paste` — the probe pastes through an Edit menu (⌘V and ⌘A by key code, so 注音
+does not hide them), logs every change of its text box, and saves and puts back the clipboard; the browser suites
+follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
 `tools/pkm23-layout.mjs` tested 4.x's row editor and ⌘ panel and are retired; `tools/release.sh` runs
 `tools/sofa14-remote.mjs` and `tools/sofa14-review.mjs` with the other browser suites.
 

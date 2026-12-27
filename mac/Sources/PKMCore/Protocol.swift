@@ -146,11 +146,16 @@ public protocol InputInjector: AnyObject {
     var disabledSystemShortcuts: [String] { get }
     /// Spaces (desktops + full-screen apps) on the display that has the most; nil when unknown.
     var spaceCount: Int? { get }
+    /// SOFA-14 review: why the last `type` / `key` did not go out, if the Mac knows (an event that could not be made or
+    /// was held back, a clipboard that could not be written), and clears it. nil = it went out — which does not mean
+    /// the window in front took it (an app may ignore a paste); the Mac cannot know that.
+    func takeFailure() -> String?
 }
 
 public extension InputInjector {
     var disabledSystemShortcuts: [String] { [] }
     var spaceCount: Int? { nil }
+    func takeFailure() -> String? { nil }
 }
 
 public final class RecordingInjector: InputInjector {
@@ -172,6 +177,9 @@ public final class RecordingInjector: InputInjector {
     public var screenLocked = false
     public var disabledSystemShortcuts: [String] = []
     public var spaceCount: Int?
+    /// Tests: the next `type` / `key` "fails" with this reason (recorded all the same).
+    public var failure: String?
+    private var failed: String?
     private let lock = NSLock()
     public var onEvent: ((Event) -> Void)?
 
@@ -190,7 +198,9 @@ public final class RecordingInjector: InputInjector {
     public func scroll(dx: Double, dy: Double) { record(.scroll(dx, dy)) }
     public func click(_ button: MouseButton) { record(.click(button)) }
     public func press(_ button: MouseButton, down: Bool) { record(.press(button, down)) }
-    public func type(_ text: String) -> String { record(.type(text)); return "type" }
-    public func key(_ stroke: KeyStroke) { record(.key(stroke)) }
+    public func type(_ text: String) -> String { record(.type(text)); failNow(); return "type" }
+    public func key(_ stroke: KeyStroke) { record(.key(stroke)); failNow() }
+    private func failNow() { if let f = failure { failed = f; failure = nil } }
     public func releaseAll() { record(.releaseAll) }
+    public func takeFailure() -> String? { defer { failed = nil }; return failed }
 }

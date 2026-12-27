@@ -67,31 +67,45 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 export const needsModifier = (key, mods) => mods.length === 0 && /^[a-z0-9]$/.test(key);
 
 /**
- * The strict check for what Ray adds, changes or imports (the form, import): the reason when it cannot be used,
- * else null. Nothing is cut short or guessed: a text over MAX_TEXT, a name over MAX_LABEL, `enter` that is not
- * true / false, a newline or tab in a text, a lone letter without a modifier are refused with a reason.
+ * The strict check for every item: what Ray adds, changes or imports, what is saved on the phone (read back at every
+ * start) and what a tap is about to send. The reason when it cannot be used, else null. Nothing is cut short or
+ * guessed: a text over MAX_TEXT, a name over MAX_LABEL, `enter` that is not true / false (null and "false" too), a
+ * newline or tab in a text, a lone letter without a modifier are refused with a reason. A built-in's text comes from
+ * the dictionary (in the current language) and is checked as such.
+ * `lone`: a lone letter is accepted — one that is already there (4.5.2 could save one; it keeps working, can be
+ * renamed and goes out and back in an export), never one made by hand in the form.
  */
-export function problem(raw) {
+export function problem(raw, { lone = false } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return t('quick.bad.item');
   if (raw.label != null && typeof raw.label !== 'string') return t('quick.bad.label');
   if (typeof raw.label === 'string' && raw.label.trim().length > MAX_LABEL) return t('quick.bad.labelLong', { n: MAX_LABEL });
-  const kind = raw.kind || (raw.key != null ? 'keys' : null);
+  const p = typeof raw.preset === 'string' && Object.hasOwn(PRESETS, raw.preset) ? PRESETS[raw.preset] : null;
+  const kind = raw.kind || (p && p.kind) || (raw.key != null ? 'keys' : null);
   if (kind === 'keys') {
-    if (typeof raw.key !== 'string' || !ALL_KEYS.includes(raw.key.toLowerCase())) return t('quick.bad.key', { key: String(raw.key) });
-    if (raw.mods != null && (!Array.isArray(raw.mods) || raw.mods.some((m) => !MOD_IDS.includes(m)))) return t('quick.bad.mods');
-    if (needsModifier(raw.key.toLowerCase(), raw.mods || [])) return t('ed.needMod');
+    const key = raw.key != null ? raw.key : p && p.key;
+    const mods = raw.mods != null ? raw.mods : (p && p.mods) || [];
+    if (typeof key !== 'string' || !ALL_KEYS.includes(key.toLowerCase())) return t('quick.bad.key', { key: String(key) });
+    if (!Array.isArray(mods) || mods.some((m) => !MOD_IDS.includes(m))) return t('quick.bad.mods');
+    if (!lone && needsModifier(key.toLowerCase(), mods)) return t('ed.needMod');
     return null;
   }
   if (kind === 'text') {
-    if (typeof raw.text !== 'string' || raw.text === '') return t('quick.err.text');
-    if (raw.text.length > MAX_TEXT) return t('quick.bad.textLong', { len: raw.text.length, n: MAX_TEXT });
-    if (CONTROL.test(raw.text)) return t('quick.bad.control');
-    if (raw.enter != null && typeof raw.enter !== 'boolean') return t('quick.bad.enter');
+    const text = raw.text != null ? raw.text : p ? (p.text != null ? p.text : t(`qp.${raw.preset}.text`)) : undefined;
+    if (typeof text !== 'string' || text === '') return t('quick.err.text');
+    if (text.length > MAX_TEXT) return t('quick.bad.textLong', { len: text.length, n: MAX_TEXT });
+    if (CONTROL.test(text)) return t('quick.bad.control');
+    if ('enter' in raw && raw.enter !== undefined && typeof raw.enter !== 'boolean') return t('quick.bad.enter');
     return null;
   }
-  if (kind === 'cell') return typeof raw.cell === 'string' && CELLS.has(raw.cell) ? null : t('quick.bad.cell');
+  if (kind === 'cell') {
+    const cell = raw.cell != null ? raw.cell : p && p.cell;
+    return typeof cell === 'string' && CELLS.has(cell) ? null : t('quick.bad.cell');
+  }
   return t('quick.bad.kind', { kind: String(raw.kind) });
 }
+
+/** A saved entry that does not pass problem(): kept as it was (written back unchanged), shown off, never sent. */
+const disabledItem = (id, raw, why) => ({ id, kind: 'bad', raw, why });
 
 /** Checks and cleans one item; null when it cannot be used. Unknown fields are dropped. */
 export function normalize(raw) {
@@ -134,6 +148,7 @@ export function textOf(it) {
 
 /** What one tap sends, as protocol messages without id / sent / at (null for cells, which the page handles). */
 export function messages(it, armed = []) {
+  if (it.kind === 'bad') return null;
   if (it.kind === 'keys') return [{ t: 'key', k: it.key, mods: MOD_IDS.filter((m) => it.mods.includes(m) || armed.includes(m)) }];
   if (it.kind === 'text') {
     const s = textOf(it);
@@ -146,7 +161,7 @@ export function messages(it, armed = []) {
 
 /** Same content: the same keys, the same text and ⏎, or the same cell (labels do not matter). */
 export function sameContent(a, b) {
-  if (a.kind !== b.kind) return false;
+  if (a.kind !== b.kind || a.kind === 'bad') return false;
   if (a.kind === 'keys') return a.key === b.key && a.mods.join() === b.mods.join();
   if (a.kind === 'text') return textOf(a) === textOf(b) && !!a.enter === !!b.enter;
   return a.cell === b.cell;
@@ -171,6 +186,11 @@ const builtinName = (key, mods) => {
  * repeat: the key repeats while held (arrows, ⌫), as on 4.5's key row.
  */
 export function view(it) {
+  if (it.kind === 'bad') {
+    const own = it.raw && typeof it.raw === 'object' && typeof it.raw.label === 'string' ? it.raw.label.trim().slice(0, MAX_LABEL) : '';
+    const label = own || t('quick.bad.unnamed');
+    return { kind: 'bad', label, detail: it.why(), name: label, tag: t('quick.kind.bad'), repeat: false };
+  }
   if (it.kind === 'keys') {
     const combo = comboLabel({ key: it.key, mods: it.mods });
     const cellName = !it.mods.length ? describeCell(`k:${it.key}`)?.name : null;
@@ -264,6 +284,7 @@ export class QuickStore {
     const raw = this.store.get(this.key);
     this.migrated = null;
     this.damaged = null;
+    this.disabled = 0;
     this.raw = raw;
     this.error = null;
     if (raw == null) {
@@ -277,7 +298,8 @@ export class QuickStore {
     let data;
     try { data = JSON.parse(raw); } catch { data = undefined; }
     if (data && typeof data === 'object' && data.version === 1 && Array.isArray(data.items)) {
-      this.items = this.clean(data.items);
+      this.items = this.check(data.items);
+      this.disabled = this.items.filter((x) => x.kind === 'bad').length;
       return;
     }
     this.damaged = data && typeof data === 'object' && typeof data.version === 'number' && data.version > 1 ? 'newer' : 'damaged';
@@ -288,33 +310,59 @@ export class QuickStore {
   adopt() {
     if (!this.damaged) return true;
     if (this.store.set(`${this.key}.bak`, this.raw) === false) { this.error = t('quick.err.save'); return false; }
+    // still damaged until the new row is really saved: a failed write leaves the warning and the old value
+    if (this.store.set(this.key, this.serialize()) === false) { this.error = t('quick.err.save'); return false; }
     this.damaged = null;
-    if (!this.save()) { this.error = t('quick.err.save'); return false; }
     this.error = null;
     return true;
   }
 
-  /** Valid items only, each id once, one cursor pad and one select switch at most. */
-  clean(list) {
+  /**
+   * A saved row read back (pkm.quick v1, written by this or an earlier 5.0 candidate): every entry gets the same
+   * check as the form (lone letters allowed, see problem()). One that fails, a second cursor pad / select switch, or
+   * one past MAX_ITEMS is kept as it was but turned off (kind 'bad'): shown, never sent, written back unchanged.
+   */
+  check(list) {
     const seen = new Set();
     const cells = new Set();
     const out = [];
     for (const x of list) {
-      const s = normalize(x);
-      if (!s) continue;
-      if (s.kind === 'cell' && SINGLE_CELLS.has(s.cell)) { if (cells.has(s.cell)) continue; cells.add(s.cell); }
-      let id = x && typeof x.id === 'string' && /^[\w-]{1,32}$/.test(x.id) ? x.id : newId();
+      let id = x && typeof x === 'object' && typeof x.id === 'string' && /^[\w-]{1,32}$/.test(x.id) ? x.id : newId();
       if (seen.has(id)) id = newId();
       seen.add(id);
+      if (problem(x, { lone: true })) { out.push(disabledItem(id, x, () => problem(x, { lone: true }))); continue; }
+      const s = normalize(x);
+      if (!s) { out.push(disabledItem(id, x, () => t('quick.bad.item'))); continue; }
+      if (s.kind === 'cell' && SINGLE_CELLS.has(s.cell)) {
+        if (cells.has(s.cell)) { out.push(disabledItem(id, x, () => t('quick.err.single', { label: view(s).label }))); continue; }
+        cells.add(s.cell);
+      }
+      if (out.filter((y) => y.kind !== 'bad').length >= MAX_ITEMS) { out.push(disabledItem(id, x, () => t('quick.err.full', { n: MAX_ITEMS }))); continue; }
       out.push({ id, ...s });
     }
-    return out.slice(0, MAX_ITEMS);
+    return out;
+  }
+
+  /** The row as saved: a turned-off entry goes back exactly as it was read. */
+  serialize() {
+    return JSON.stringify({ version: 1, items: this.items.map((x) => (x.kind === 'bad' ? x.raw : x)) });
+  }
+
+  /** Why `s` cannot join the row (beside `except`, the item being changed): a repeat, a second pad, a full row. */
+  conflict(s, except = -1) {
+    const dup = this.items.find((x, j) => j !== except && sameItem(x, s));
+    if (dup) return t('quick.err.there', { label: view(dup).label });
+    if (s.kind === 'cell' && SINGLE_CELLS.has(s.cell) && this.items.some((x, j) => j !== except && x.kind === 'cell' && x.cell === s.cell)) {
+      return t('quick.err.single', { label: view(s).label });
+    }
+    if (except < 0 && this.items.filter((x) => x.kind !== 'bad').length >= MAX_ITEMS) return t('quick.err.full', { n: MAX_ITEMS });
+    return null;
   }
 
   /** @returns whether it is on the phone now (false: storage full or blocked, or the saved row is not ours yet) */
   save() {
     if (this.damaged) return false;
-    return this.store.set(this.key, JSON.stringify({ version: 1, items: this.items })) !== false;
+    return this.store.set(this.key, this.serialize()) !== false;
   }
 
   /**
@@ -343,9 +391,8 @@ export class QuickStore {
     if (why) return why;
     const s = normalize(raw);
     if (!s) return t(raw && raw.kind === 'text' ? 'quick.err.text' : 'quick.err.keys');
-    if (this.items.length >= MAX_ITEMS) return t('quick.err.full', { n: MAX_ITEMS });
-    const dup = this.items.find((x) => sameItem(x, s));
-    if (dup) return t('quick.err.there', { label: view(dup).label });
+    const no = this.conflict(s);
+    if (no) return no;
     const before = this.items.slice();
     const item = { id: newId(), ...s };
     this.items.splice(Math.max(0, Math.min(at, this.items.length)), 0, item);
@@ -363,8 +410,8 @@ export class QuickStore {
     let added = 0;
     let skipped = 0;
     for (const raw of list) {
-      const s = normalize(raw);
-      if (!s || this.items.length >= MAX_ITEMS || this.items.some((x) => same(x, s))) { skipped++; continue; }
+      const s = !problem(raw, { lone: byName }) && normalize(raw);
+      if (!s || this.items.some((x) => same(x, s)) || this.conflict(s)) { skipped++; continue; }
       this.items.push({ id: newId(), ...s });
       added++;
     }
@@ -377,12 +424,16 @@ export class QuickStore {
     this.error = null;
     const i = this.items.findIndex((x) => x.id === id);
     if (i < 0) return t('quick.err.missing');
-    const why = problem(raw);
+    // the keys it already has may be a lone letter (4.5.2 could save one): renaming it is fine, making one is not
+    const was = this.items[i];
+    const same = was.kind === 'keys' && raw && raw.kind === 'keys' && typeof raw.key === 'string'
+      && raw.key.toLowerCase() === was.key && MOD_IDS.filter((m) => (raw.mods || []).includes(m)).join() === was.mods.join();
+    const why = problem(raw, { lone: same });
     if (why) return why;
     const s = normalize(raw);
     if (!s) return t(raw && raw.kind === 'text' ? 'quick.err.text' : 'quick.err.keys');
-    const dup = this.items.find((x, j) => j !== i && sameItem(x, s));
-    if (dup) return t('quick.err.there', { label: view(dup).label });
+    const no = this.conflict(s, i);
+    if (no) return no;
     const before = this.items.slice();
     this.items[i] = { id, ...s };
     return this.persist(before) ? this.items[i] : this.error;
@@ -401,7 +452,7 @@ export class QuickStore {
   /** Puts a removed item back where it was. */
   restore({ item, index }) {
     this.error = null;
-    if (this.items.length >= MAX_ITEMS || this.items.some((x) => x.id === item.id || sameItem(x, item))) return false;
+    if (this.items.some((x) => x.id === item.id) || (item.kind !== 'bad' && this.conflict(item))) return false;
     const before = this.items.slice();
     this.items.splice(Math.min(index, this.items.length), 0, item);
     return this.persist(before);
@@ -439,7 +490,7 @@ export class QuickStore {
   exportJSON() {
     return JSON.stringify({
       app: 'sofapad', type: 'quick', version: 1,
-      items: this.items.map((x) => {
+      items: this.items.filter((x) => x.kind !== 'bad').map((x) => {
         const v = view(x);
         if (x.kind === 'keys') return { kind: 'keys', label: v.label, key: x.key, mods: x.mods };
         if (x.kind === 'text') return { kind: 'text', label: v.label, text: textOf(x), enter: x.enter };
@@ -458,33 +509,49 @@ export class QuickStore {
    */
   importJSON(text, mode = 'append') {
     this.error = null;
-    const fail = (error) => ({ added: 0, skipped: 0, error, reasons: [] });
+    const fail = (error, reasons = []) => ({ added: 0, skipped: 0, error, reasons });
     let data;
     try { data = JSON.parse(text); } catch { return fail(t('sc.err.json')); }
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.app !== 'sofapad'
       || (data.type !== 'quick' && data.type !== 'shortcuts')) return fail(t('quick.bad.format'));
     if (data.version !== 1) return fail(t('quick.bad.version', { v: String(data.version) }));
-    if (!Array.isArray(data.items) || !data.items.length) return fail(t('sc.err.items'));
+    if (!Array.isArray(data.items)) return fail(t('sc.err.items'));
+    // an empty row is a good backup for「取代」(this row exported after deleting everything); nothing to add otherwise
+    if (!data.items.length && mode !== 'replace') return fail(t('sc.err.items'));
+    // every entry is checked, in memory, before anything is written: type, content, repeats, one pad, room
     const reasons = [];
     const good = [];
+    const working = mode === 'replace' ? [] : this.items.slice();
+    const room = () => MAX_ITEMS - working.filter((x) => x.kind !== 'bad').length;
     data.items.forEach((x, i) => {
-      const raw = x && typeof x === 'object' && !Array.isArray(x) ? { ...x, preset: undefined } : x;
-      if (raw && data.type === 'shortcuts' && raw.kind == null) raw.kind = 'keys';
-      const why = problem(raw);
-      if (why) reasons.push(t('quick.bad.at', { n: i + 1, why }));
-      else good.push(raw);
+      const at = (why) => reasons.push(t('quick.bad.at', { n: i + 1, why }));
+      if (!x || typeof x !== 'object' || Array.isArray(x)) { at(t('quick.bad.item')); return; }
+      const raw = { ...x, preset: undefined, id: undefined };
+      if (data.type === 'shortcuts' && raw.kind == null) raw.kind = 'keys';
+      const why = problem(raw, { lone: true });
+      if (why) { at(why); return; }
+      const s = normalize(raw);
+      if (!s) { at(t('quick.bad.item')); return; }
+      const dup = working.find((y) => sameItem(y, s));
+      if (dup) { at(t('quick.err.there', { label: view(dup).label })); return; }
+      if (s.kind === 'cell' && SINGLE_CELLS.has(s.cell) && working.some((y) => y.kind === 'cell' && y.cell === s.cell)) {
+        at(t('quick.err.single', { label: view(s).label })); return;
+      }
+      if (room() <= 0) { at(t('quick.err.full', { n: MAX_ITEMS })); return; }
+      const item = { id: newId(), ...s };
+      working.push(item);
+      good.push(item);
     });
+    const before = this.items.slice();
     if (mode === 'replace') {
       if (reasons.length) return { added: 0, skipped: reasons.length, error: t('quick.bad.replace'), reasons };
-      const before = this.items.slice();
-      this.items = [];
-      const r = this.addAll(good, { byName: true });
-      if (r.error) { this.items = before; return { ...r, reasons }; }
-      this.items = this.clean(this.items);
-      if (!this.persist(before)) return { added: 0, skipped: good.length, error: this.error, reasons };
-      return { ...r, reasons };
+      this.items = working;
+    } else {
+      if (!good.length) return { added: 0, skipped: reasons.length, reasons };
+      this.items = working;
     }
-    const r = this.addAll(good, { byName: true });
-    return { ...r, skipped: r.skipped + reasons.length, reasons };
+    // one write: saved, or the row stays as it was and the editor says why
+    if (!this.persist(before)) return { added: 0, skipped: data.items.length, error: this.error, reasons };
+    return { added: good.length, skipped: reasons.length, reasons };
   }
 }

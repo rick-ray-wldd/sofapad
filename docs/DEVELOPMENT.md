@@ -72,6 +72,7 @@ node tools/sofa12-update-e2e.mjs [--video]         # 4.5: 4.5.0 updates itself t
                                                    # unlocked and Accessibility for the terminal), tampered zip and feed refused;
                                                    # --video-only: the update part alone, recorded (dist/sofa12/sofa12-update.mp4)
 tools/e2e.sh                                       # older real-injection test into a probe window
+PKM_E2E_TEXT_MODE=paste tools/e2e.sh                 # 5.0: the Mac pastes every text (type: types it); the probe saves and puts back the clipboard
 ```
 
 ### The iOS Simulator + TextEdit bench (`tools/pkm4/`)

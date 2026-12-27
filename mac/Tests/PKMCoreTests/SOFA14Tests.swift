@@ -39,3 +39,48 @@ final class SOFA14Tests: XCTestCase {
         }
     }
 }
+
+/// SOFA-14 review 2: an ack says the Mac sent the text or key on. When the Mac knows it did not — no Accessibility
+/// permission (macOS drops the events), an event it could not make or that was held back, a clipboard it could not
+/// write — the ack is negative, so the phone does not press the ⏎ that would follow a text shortcut.
+final class SOFA14AckTests: XCTestCase {
+    var sent: [[String: Any]] = []
+    let injector = RecordingInjector()
+    let pairing = PairingManager(storeURL: nil)
+
+    private func paired() -> ControlSession {
+        let s = ControlSession(peerIP: "127.0.0.1", injector: injector, pairing: pairing, dedup: DedupStore(),
+                               send: { [unowned self] in self.sent.append(try! JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any]) },
+                               close: { _, _ in })
+        s.start()
+        s.handleAndWait(#"{"t":"auth","code":"\#(pairing.code)","sid":"p"}"#)
+        return s
+    }
+    private func ack(_ id: Int) -> [String: Any]? { sent.last { $0["t"] as? String == "ack" && $0["id"] as? Int == id } }
+
+    /// Fails before the fix: the text was acked ok (and the phone pressed ⏎) though macOS dropped every event.
+    func testNoPermissionGivesANegativeAckAndInjectsNothing() {
+        let s = paired()
+        injector.hasPermission = false
+        s.handleAndWait(#"{"t":"text","id":1,"s":"continue"}"#)
+        XCTAssertEqual(ack(1)?["ok"] as? Bool, false)
+        XCTAssertEqual(ack(1)?["err"] as? String, "permission")
+        s.handleAndWait(#"{"t":"key","id":2,"k":"enter"}"#)
+        XCTAssertEqual(ack(2)?["ok"] as? Bool, false)
+        XCTAssertEqual(injector.snapshot, [])
+    }
+
+    func testAKnownInjectionFailureGivesANegativeAck() {
+        let s = paired()
+        injector.failure = "clipboard"
+        s.handleAndWait(#"{"t":"text","id":1,"s":"繼續"}"#)
+        XCTAssertEqual(ack(1)?["ok"] as? Bool, false)
+        XCTAssertEqual(ack(1)?["err"] as? String, "inject")
+        XCTAssertEqual(ack(1)?["why"] as? String, "clipboard")
+        injector.failure = "guard"
+        s.handleAndWait(#"{"t":"key","id":2,"k":"enter"}"#)
+        XCTAssertEqual(ack(2)?["err"] as? String, "inject")
+        s.handleAndWait(#"{"t":"text","id":3,"s":"ok"}"#)
+        XCTAssertEqual(ack(3)?["ok"] as? Bool, true, "a failure is cleared after its ack")
+    }
+}

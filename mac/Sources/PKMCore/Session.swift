@@ -246,10 +246,23 @@ public final class ControlSession {
                 reply(["t": "ack", "id": id, "ok": false, "err": "too long"])
                 return
             }
+            // SOFA-14 review: no Accessibility permission → macOS drops the events; say so instead of "ok"
+            guard injector.hasPermission else {
+                reply(["t": "ack", "id": id, "ok": false, "err": "permission"])
+                return
+            }
             var fields: [String: Any] = ["t": "ack", "id": id, "ok": true]
             if dedup.accept(sid: sid, id: id) {
                 if injector.secureInputActive { fields["warn"] = "secure_input" }
+                _ = injector.takeFailure()
                 fields["via"] = injector.type(s)
+                // a failure the Mac knows of (event, guard, clipboard): a negative ack, so no ⏎ follows on the phone
+                if let why = injector.takeFailure() {
+                    fields["ok"] = false
+                    fields["err"] = "inject"
+                    fields["why"] = why
+                    log?("id \(id): text not sent on (\(why))")
+                }
             } else {
                 fields["dup"] = true
             }
@@ -261,6 +274,10 @@ public final class ControlSession {
                 reply(["t": "ack", "id": id, "ok": false, "err": "unknown key"])
                 return
             }
+            guard injector.hasPermission else {
+                reply(["t": "ack", "id": id, "ok": false, "err": "permission"])
+                return
+            }
             var fields: [String: Any] = ["t": "ack", "id": id, "ok": true]
             // ⌃←→↑↓: tell the phone, right away, why nothing may have happened on the Mac (PKM-2-3)
             if let hotkey = SystemShortcutCheck.hotkeyName(keyCode: stroke.keyCode, flags: stroke.flags) {
@@ -269,7 +286,14 @@ public final class ControlSession {
                 if let s = injector.spaceCount { fields["spaces"] = s }
             }
             if dedup.accept(sid: sid, id: id) {
+                _ = injector.takeFailure()
                 for _ in 0..<n { injector.key(stroke) }
+                if let why = injector.takeFailure() {
+                    fields["ok"] = false
+                    fields["err"] = "inject"
+                    fields["why"] = why
+                    log?("id \(id): key not sent on (\(why))")
+                }
             } else {
                 fields["dup"] = true
             }

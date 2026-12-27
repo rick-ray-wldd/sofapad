@@ -49,6 +49,11 @@ export class Link {
     this.waiters = new Map(); // id → resolve, for sendAcked (one step that waits for the last one's ack)
     this.ws = null;
     this.state = 'offline';
+    // SOFA-14 review: `session` counts the times the link became ready (a step waiting for the composition belongs to
+    // one of them); `outSeq` counts what the user sent that can type somewhere or move the focus (text, keys, clicks,
+    // the cursor pad) — a text shortcut's ⏎ is dropped if anything was sent between its text and the ⏎.
+    this.session = 0;
+    this.outSeq = 0;
     this.backoff = 300;
     this.attempts = 0;   // reconnect attempts since the link was last ready
     this.pingMs = pingMs;
@@ -70,6 +75,7 @@ export class Link {
   }
 
   setState(s, info) {
+    if (s === 'ready') this.session++;
     this.state = s;
     this.onState(s, info || {});
   }
@@ -162,6 +168,7 @@ export class Link {
    *  skips one that was held up in a stalled connection (D-30). */
   send(obj) {
     if (this.state !== 'ready') return;
+    if (obj.t === 'click' || obj.t === 'down' || obj.t === 'caret') this.outSeq++;
     this.raw(obj.t === 'click' || obj.t === 'down' || obj.t === 'caret' ? { ...obj, sent: Date.now() } : obj);
   }
 
@@ -169,11 +176,12 @@ export class Link {
    * Text and keys: numbered and acked. Only while connected — text is never kept for later: by the time the link
    * is back, another window may be in front on the Mac. Returns the id, or null when it was not sent.
    */
-  sendReliable(obj) {
+  sendReliable(obj, { chain = false } = {}) {
     if (this.state !== 'ready' || !this.ws || this.ws.readyState !== 1) {
       this.onEvent({ t: 'notsent', msg: obj });
       return null;
     }
+    if (!chain) this.outSeq++;
     const msg = { ...obj, id: this.nextId++ };
     this.pending.push({ msg, sentAt: performance.now() });
     this.raw({ ...msg, sent: Date.now() });
@@ -186,9 +194,9 @@ export class Link {
    * Used where the next step must only happen after this one was typed on the Mac, on the same connection
    * (a text shortcut's ⏎ after its text).
    */
-  sendAcked(obj) {
+  sendAcked(obj, opts) {
     return new Promise((resolve) => {
-      const id = this.sendReliable(obj);
+      const id = this.sendReliable(obj, opts);
       if (id == null) { resolve({ ok: false, err: 'notsent' }); return; }
       this.waiters.set(id, resolve);
     });

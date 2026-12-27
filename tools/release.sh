@@ -164,6 +164,11 @@ node tools/appcast.mjs verify --feed "$OUT/appcast.xml" --zip "$OUT/$ZIP" --key 
 
 # ---- 7. release notes for the GitHub release
 step "7/7 release notes"
+# the notes link to docs/INSTALL.md at the tag: it must fit any version (no zip name of its own), or the published
+# guide would name another version for good (SOFA-14 review 2)
+if grep -qE 'SofaPad-[0-9]+\.[0-9]+\.[0-9]+-macOS' docs/INSTALL.md; then
+  echo "docs/INSTALL.md names a version's zip: write SofaPad-<version>-macOS.zip" >&2; exit 1
+fi
 BLOB="https://github.com/$REPO_SLUG/blob/v$VERSION"
 sed -e "s|](\.\./\.\./|]($BLOB/|g" -e "s|](\.\./|]($BLOB/docs/|g" "$NOTES" > "$OUT/RELEASE-NOTES-$VERSION.md"
 echo "$OUT/RELEASE-NOTES-$VERSION.md"

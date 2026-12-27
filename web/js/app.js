@@ -3,9 +3,9 @@ import { Link } from './connection.js';
 import { TrackpadGestures, Momentum, MoveCoalescer } from './pointer.js';
 import { LiveTyping, InputLog, ClearedTextGuard, shortcutFromInsert } from './textsync.js';
 import { CaretPad } from './caret.js';
-import { QuickStore, catalog, messages, view, textOf } from './quick.js';
+import { QuickStore, catalog, messages, view, textOf, problem } from './quick.js';
 import { VERSION, BUILD } from './version.js';
-import { KEY_GROUPS, MODIFIERS, comboLabel, keyLabel, gestureShortcut, hotkeyHint, macStatusText } from './shortcuts.js';
+import { ALL_KEYS, KEY_GROUPS, MODIFIERS, comboLabel, keyLabel, gestureShortcut, hotkeyHint, macStatusText } from './shortcuts.js';
 import { t, setLang, translate } from './i18n.js';
 import { macBuild, pageBuild, readMark, decide, reloadURL, cleanURL } from './follow.js';
 import { keyboardUp } from './viewport.js';
@@ -226,6 +226,7 @@ function renderHost() {
 
 function onState(state, info) {
   hostShown = { state, info };
+  if (state !== 'ready') dropQuickAfterComposition();
   dot.className = 'dot ' + (state === 'ready' ? 'ready' : state === 'offline' ? '' : 'connecting');
   renderHost();
   if (state === 'ready') {
@@ -249,6 +250,7 @@ function onState(state, info) {
     macSpaces = typeof info.spaces === 'number' ? info.spaces : null;
     macKnown = true;
     renderMacStatus();
+    if (quickDroppedNote) { note(quickDroppedNote, 6000); quickDroppedNote = null; }
   } else if (state === 'need_pair') {
     bannerState.offline = false;
     bannerState.incompatible = null;
@@ -342,6 +344,7 @@ function onEvent(m) {
     case 'ack':
       if (m.ok === false && m.err === 'locked') { bannerState.locked = true; renderBanner(); }
       else if (m.ok === false && m.err === 'late') { /* reported as 'undelivered' */ }
+      else if (m.ok === false && (m.err === 'inject' || m.err === 'permission')) note(() => t(`note.refused.${m.err}`));
       else if (m.ok === false) note(() => t('note.refused', { err: m.err || t('note.refused.unknown') }));
       else if (m.warn === 'secure_input') note(() => t('note.secureInput'));
       if (m.hotkey) {
@@ -722,38 +725,77 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 // A text shortcut tapped while the input method is still composing (注音 not chosen yet) waits for the composition to
 // end: the chosen characters go to the Mac first, then the shortcut (before, the shortcut went first and the
-// characters landed after it, in the next message).
+// characters landed after it, in the next message). It waits only on the connection it was tapped on: when the link
+// stops being ready the wait is dropped (after a reconnect another window may be in front on the Mac).
 let quickAfterComposition = [];
 function flushQuickAfterComposition() {
   if (live.composing || !quickAfterComposition.length) return;
   const list = quickAfterComposition;
   quickAfterComposition = [];
-  for (const it of list) sendQuickText(it);
+  for (const q of list) {
+    if (q.session === link.session && link.state === 'ready') sendQuickText(q.it);
+  }
+}
+let quickDroppedNote = null;   // said again once the link is back (the "reconnected" note would hide it)
+function dropQuickAfterComposition() {
+  if (!quickAfterComposition.length) return;
+  const labels = quickAfterComposition.map((q) => view(q.it).label).join(' / ');
+  quickAfterComposition = [];
+  quickDroppedNote = () => t('note.quick.queueDropped', { label: labels });
+  note(quickDroppedNote, 6000);
 }
 
-/**
- * A text shortcut: its text as one acked `text`; ⏎ (when the item has it) only after the Mac acked that text, on the
- * same connection. Refused, not sent or the connection closed: no ⏎ (it would send whatever else was in the Mac's
- * box), and the page says so. "Sent" only once every step was acked.
- */
-async function sendQuickText(it) {
-  const msgs = messages(it);
-  if (!msgs || !msgs.length) return;
+// Text shortcuts run one at a time, each to its end (text, then its ⏎): tapping two quickly gives A text, A ⏎,
+// B text, B ⏎, never A text, B text, A ⏎, B ⏎. A ⏎ goes only if nothing else was sent since its text (typing, a
+// key, a click or tap on the pad that may have moved the focus): then it is dropped, and so is every shortcut still
+// waiting its turn, tapped before that.
+let quickChain = Promise.resolve();
+
+/** A tap on a text shortcut: queued behind the one still running, if any. */
+function sendQuickText(it) {
   const label = view(it).label;
   if (settings.mode === 'live' && live.composing) {
-    quickAfterComposition.push(it);
+    if (link.state !== 'ready') { note(() => t('note.notsent'), 4000); return; }
+    quickAfterComposition.push({ it, session: link.session });
     note(() => t('note.quick.afterComposition', { label }), 4000);
     return;
   }
+  const tapped = { seq: link.outSeq, session: link.session };
+  quickChain = quickChain.then(() => runQuickText(it, tapped), () => {});
+}
+
+/**
+ * One text shortcut: its text as one acked `text`; ⏎ (when the item has it) only after the Mac acked that text, on
+ * the same connection, with nothing else sent in between. Refused, not sent, the connection closed or something sent
+ * in between: no ⏎ (it would send whatever else was in the Mac's box, or land elsewhere), and the page says so.
+ * "Sent" once every step was acked. An ack says the Mac sent the text on (typed or pasted it), not that the window in
+ * front took it.
+ */
+async function runQuickText(it, tapped) {
+  const label = view(it).label;
+  if (link.outSeq !== tapped.seq || link.session !== tapped.session) {
+    note(() => t('note.quick.dropped', { label }), 6000);   // tapped before something else was sent: not now
+    return;
+  }
+  if (problem(it, { lone: true })) { note(() => t('note.quick.bad', { label, why: problem(it, { lone: true }) }), 6000); return; }
+  const msgs = messages(it);
+  if (!msgs || !msgs.length) return;
   textFirst();
   commitLive('shortcut');
   clearArmed();
   haptic();
   for (let i = 0; i < msgs.length; i++) {
-    const r = await link.sendAcked({ ...msgs[i], at: Date.now() });
+    if (i > 0 && link.outSeq !== tapped.seq) {
+      note(() => t('note.quick.enterCancelled', { label }), 6000);
+      return;
+    }
+    const pending = link.sendAcked({ ...msgs[i], at: Date.now() }, { chain: true });
+    if (i === 0) tapped.seq = link.outSeq;   // what textFirst / commitLive sent before the text belongs to this tap
+    const r = await pending;
     if (!r.ok) {
       // the first step not sent: the page already said "not sent" / "refused"; the ⏎ left out is said here
-      if (i < msgs.length - 1 && r.err !== 'notsent') note(() => t('note.quick.noEnter', { label }), 6000);
+      // ('inject' / 'permission': the Mac's own words already say no ⏎ followed)
+      if (i < msgs.length - 1 && !['notsent', 'inject', 'permission'].includes(r.err)) note(() => t('note.quick.noEnter', { label }), 6000);
       return;
     }
   }
@@ -769,7 +811,13 @@ function quickButton(it) {
   const showDetail = v.detail && v.detail !== v.label;
   if (showDetail) b.append(el('i', '', v.detail));
   b.setAttribute('aria-label', showDetail ? `${v.label} ${v.detail}` : v.label);
-  if (it.kind === 'text') {
+  if (it.kind === 'bad') {
+    // a saved entry that does not pass the check: kept as it was, never sent; ✎ 編輯 fixes or deletes it
+    b.classList.add('off');
+    b.setAttribute('aria-disabled', 'true');
+    b.firstChild.textContent = '⚠ ' + v.label;
+    stripButton(b, { onTap: () => note(() => t('note.quick.bad', { label: v.label, why: view(it).detail }), 6000) });
+  } else if (it.kind === 'text') {
     stripButton(b, { onTap: () => sendQuickText(it) });
   } else if (it.kind === 'keys') {
     b.dataset.k = it.key;
@@ -846,7 +894,8 @@ function renderQuickEditor() {
     del.addEventListener('click', () => removeQuick(it));
     const what = el('button', 'what');
     what.type = 'button';
-    what.append(el('b', '', v.label), el('i', '', it.kind === 'cell' ? t('qe.cell') : v.detail));
+    what.append(el('b', '', it.kind === 'bad' ? '⚠ ' + v.label : v.label), el('i', '', it.kind === 'cell' ? t('qe.cell') : v.detail));
+    if (it.kind === 'bad') li.classList.add('off');
     if (it.kind === 'cell') what.tabIndex = -1;
     else {
       what.setAttribute('aria-label', t('qe.edit.aria', { label: v.label }));
@@ -1028,6 +1077,7 @@ function qfValue() {
   return { kind: 'keys', label, key: qf.key, mods: MODIFIERS.map((m) => m.id).filter((m) => qf.mods.has(m)) };
 }
 function openQuickForm(it) {
+  if (it && it.kind === 'bad') it = { id: it.id, ...formFrom(it.raw) };
   qf = { id: it ? it.id : null, kind: it ? it.kind : 'keys', mods: new Set(it && it.kind === 'keys' ? it.mods : []), key: it && it.kind === 'keys' ? it.key : 'enter' };
   // only a name Ray gave is filled in; the automatic one (Copy, Interrupt…) is the placeholder, so changing the keys
   // does not leave the old name on the button, and a built-in keeps following the language
@@ -1039,6 +1089,14 @@ function openQuickForm(it) {
   qfKey.value = qf.key;
   qfSheet.hidden = false;
   renderQuickForm();
+}
+/** A turned-off saved entry, as far as the form can show it (it is checked again on 儲存). */
+function formFrom(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const label = typeof r.label === 'string' ? r.label : '';
+  if (r.kind === 'text' || typeof r.text === 'string') return { kind: 'text', label, text: typeof r.text === 'string' ? r.text : '', enter: r.enter === true };
+  const key = typeof r.key === 'string' && ALL_KEYS.includes(r.key.toLowerCase()) ? r.key.toLowerCase() : 'enter';
+  return { kind: 'keys', label, key, mods: Array.isArray(r.mods) ? r.mods.filter((m) => MODIFIERS.some((x) => x.id === m)) : [] };
 }
 function renderQuickForm() {
   $('qfTitle').textContent = t(qf.id ? 'qf.edit' : 'qf.new');
@@ -1437,6 +1495,7 @@ renderQuick();
 $('quickAdopt').addEventListener('click', () => { quick.adopt(); quickChanged(quick.error ? null : t('qe.adopted')); });
 if (quick.damaged) note(() => t(quick.damaged === 'newer' ? 'note.quick.newer' : 'note.quick.damaged'), 10000);
 else if (quick.migrated === 'failed') note(() => t('note.migrated.quick.failed'), 10000);
+else if (quick.disabled) note(() => t('note.quick.disabled', { n: quick.disabled }), 10000);
 else if (quick.error) note(() => quick.error, 8000);
 else if (quick.migrated === 'kept') note(() => t('note.migrated.quick.kept'), 10000);
 else if (quick.migrated === 'default') note(() => t('note.migrated.quick.default'), 9000);
