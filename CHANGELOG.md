@@ -33,7 +33,7 @@ of the width beside the column). Dark background is black. 42 unused dictionary 
 No change to the Mac app or the protocol: a text shortcut is one acked `text` message, Enter one acked `key`.
 
 Tests: `web/test/quick.test.mjs` (12: defaults, messages, add / change / delete / undo / reorder / save, validation,
-the list, export / import, 4.5.x conversion with old data byte for byte); `tools/sofa14-remote.mjs` (48, in the
+the list, export / import, 4.5.x conversion with old data byte for byte, more than 40 items); `tools/sofa14-remote.mjs` (51, in the
 page); the browser suites follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
 `tools/pkm23-layout.mjs` tested 4.x's row editor and ⌘ panel and are retired; `tools/release.sh` runs
 `tools/sofa14-remote.mjs` with the other browser suites.
