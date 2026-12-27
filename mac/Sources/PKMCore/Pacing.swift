@@ -67,6 +67,21 @@ public struct ClipboardKeeper<Snapshot> {
 /// it is called, and must succeed, before each clear. `clear` empties the clipboard and returns its new change count:
 /// that generation is ours. Anything else writing to the clipboard ends our ownership, and nothing more is written.
 public enum ClipboardSteps {
+    /// Review 5: every format of every item read, or nil when one could not be — a backup missing a format would be
+    /// put back as if whole.
+    public static func whole<T>(_ items: [[(T, Data?)]]) -> [[(T, Data)]]? {
+        var out: [[(T, Data)]] = []
+        for item in items {
+            var pairs: [(T, Data)] = []
+            for (t, d) in item {
+                guard let d else { return nil }
+                pairs.append((t, d))
+            }
+            out.append(pairs)
+        }
+        return out
+    }
+
     public enum Back: Equatable {
         case restored   // what it held is back
         case theirs     // something else wrote to it before we did anything: left alone
@@ -76,10 +91,12 @@ public enum ClipboardSteps {
     /// Puts the text's item on the clipboard. Both the item and a full backup are made and checked first: if either
     /// cannot be made, the clipboard is not touched. When writing the item fails, the backup goes back.
     /// - Returns: nil when the item is on the clipboard; else why not: `clipboard` (nothing lost) or `clipboard-lost`.
-    public static func put<Item, Backup>(prepare: () -> Item?, makeBackup: () -> Backup?, clear: () -> Int,
-                                         write: (Item) -> Bool, writeBack: (Backup) -> Bool,
+    /// `captured`: the change count when the clipboard was read for the backup (review 5) — if anything wrote to it
+    /// since, the backup is not what it holds, and it is not cleared.
+    public static func put<Item, Backup>(prepare: () -> Item?, makeBackup: () -> Backup?, captured: Int,
+                                         clear: () -> Int, write: (Item) -> Bool, writeBack: (Backup) -> Bool,
                                          changeCount: () -> Int) -> String? {
-        guard let item = prepare(), makeBackup() != nil else { return "clipboard" }
+        guard let item = prepare(), makeBackup() != nil, changeCount() == captured else { return "clipboard" }
         let ours = clear()
         if write(item) { return nil }
         return restore(makeBackup: makeBackup, ours: ours, clear: clear, writeBack: writeBack,

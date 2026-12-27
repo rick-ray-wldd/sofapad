@@ -232,6 +232,8 @@ function onState(state, info) {
   dot.className = 'dot ' + (state === 'ready' ? 'ready' : state === 'offline' ? '' : 'connecting');
   renderHost();
   if (state === 'ready') {
+    // review 5: the reconnect's report of untyped texts comes right after this; what it did not name was typed
+    setTimeout(() => { for (const [id, e] of batchSent) if (e.closed) batchSent.delete(id); }, 0);
     renderVersion();
     // typed while the link was down: never sent later (D-30)
     if (settings.mode === 'live' && typeof live !== 'undefined') {
@@ -346,6 +348,8 @@ function onEvent(m) {
     case 'ack':
       if (m.ok === false && m.err === 'locked') { bannerState.locked = true; renderBanner(); }
       else if (m.ok === false && m.err === 'late') { /* reported as 'undelivered' */ }
+      // review 5: the clipboard could not be put back either — the same warning as after a paste (notice)
+      else if (m.ok === false && m.err === 'inject' && m.why === 'clipboard-lost') note(() => `${t('note.refused.inject')}${t('note.mac.clipboardNotBack')}`, 9000);
       else if (m.ok === false && (m.err === 'inject' || m.err === 'permission')) note(() => t(`note.refused.${m.err}`));
       else if (m.ok === false) note(() => t('note.refused', { err: m.err || t('note.refused.unknown') }));
       else if (m.warn === 'secure_input') note(() => t('note.secureInput'));
@@ -368,6 +372,11 @@ function onEvent(m) {
     case 'undelivered': {
       // Sent just before the connection dropped and not typed on the Mac. Never sent again (D-30): another window
       // may be in front by now. Said here; in 整段 an empty box gets the text back so 送出 can send it on purpose.
+      // review 5: a Batch text is recovered by its id, once (its refusal or 'late' ack may report it too)
+      const own = m.items.filter((x) => x.t === 'text' && (batchSent.has(x.id) || batchRecovered.has(x.id)));
+      for (const x of own) recoverDraft(x.id, m.late ? 'late' : 'closed');   // nothing if it was recovered already
+      if (own.length && own.length === m.items.length) break;
+      m = { ...m, items: m.items.filter((x) => !own.includes(x)) };
       const text = m.items.filter((x) => x.t === 'text').map((x) => x.s).join('');
       const keys = m.items.filter((x) => x.t === 'key').length;
       const say = (key) => () => t(key, {
@@ -740,7 +749,7 @@ function flushQuickAfterComposition() {
   const list = quickAfterComposition;
   quickAfterComposition = [];
   for (const q of list) {
-    if (q.session === link.session && link.state === 'ready') sendQuickText(q.it);
+    if (q.session === link.session && link.state === 'ready') sendQuickText(q.it, q.unsure);
   }
 }
 let quickDroppedNote = null;   // said again once the link is back (the "reconnected" note would hide it)
@@ -759,15 +768,16 @@ function dropQuickAfterComposition() {
 let quickChain = Promise.resolve();
 
 /** A tap on a text shortcut: queued behind the one still running, if any. */
-function sendQuickText(it) {
+/** `unsure`: link.unsure when it was tapped (review 5: kept while it waits for the composition too). */
+function sendQuickText(it, unsure = link.unsure) {
   const label = view(it).label;
   if (settings.mode === 'live' && live.composing) {
     if (link.state !== 'ready') { note(() => t('note.notsent'), 4000); return; }
-    quickAfterComposition.push({ it, session: link.session });
+    quickAfterComposition.push({ it, session: link.session, unsure });
     note(() => t('note.quick.afterComposition', { label }), 4000);
     return;
   }
-  const tapped = { seq: link.outSeq, session: link.session };
+  const tapped = { seq: link.outSeq, session: link.session, unsure };
   quickChain = quickChain.then(() => runQuickText(it, tapped), () => {});
 }
 
@@ -782,7 +792,9 @@ function sendQuickText(it) {
 let lastUnsure = null;
 async function runQuickText(it, tapped) {
   const label = view(it).label;
-  if (link.outSeq !== tapped.seq || link.session !== tapped.session) {
+  // a text acked by nobody since it was tapped — in the queue, or while it waited for the composition: it may have
+  // been typed, so this one does not follow it (review 5)
+  if (link.outSeq !== tapped.seq || link.session !== tapped.session || link.unsure !== tapped.unsure) {
     // tapped before something else was sent, or before a text whose fate is unknown (no ack): not now
     const unsure = lastUnsure && Date.now() - lastUnsure.at < link.ackTimeoutMs + 5000 ? lastUnsure.label : null;
     note(() => (unsure ? t('note.quick.droppedUnsure', { label, before: unsure }) : t('note.quick.dropped', { label })), 8000);
@@ -1441,15 +1453,19 @@ function sendBuffered() {
   const session = link.session;
   const pending = link.sendAcked({ t: 'text', s: text, at: Date.now() });
   const seq = link.outSeq;
+  const id = link.lastId;
+  batchSent.set(id, { text, closed: false });   // review 5: recovered at most once, whatever reports it first
   batchWaiting = true;
   clearSent(text);
   haptic();
   pending.then((r) => {
     batchWaiting = false;
     if (!r.ok) {
-      batchDraftBack(text, r.err);
+      if (r.err === 'closed') { const e = batchSent.get(id); if (e) e.closed = true; return; }   // the reconnect tells
+      recoverDraft(id, r.err);
       return;
     }
+    batchSent.delete(id);
     if (!enter) return;
     if (link.session !== session || link.state !== 'ready') return;
     if (link.outSeq !== seq) { note(() => t('note.batch.enterCancelled'), 6000); return; }
@@ -1459,11 +1475,27 @@ function sendBuffered() {
 let batchWaiting = false;
 
 /**
+ * Batch texts sent and not known to be typed, by message id (review 5). A refusal, a 'late' ack (which the link also
+ * reports as 'undelivered'), a timeout and the reconnect's report all come here: the first one recovers the draft,
+ * the others find nothing. An entry whose connection closed waits for the reconnect; one the Mac did type (no report)
+ * is let go once the new connection's report is in.
+ */
+const batchSent = new Map();
+const batchRecovered = new Set();   // ids already recovered: a later report of the same id (a reconnect after a timeout) is ignored
+function recoverDraft(id, err) {
+  const e = batchSent.get(id);
+  if (!e) return false;
+  batchSent.delete(id);
+  batchRecovered.add(id);
+  batchDraftBack(e.text, err);
+  return true;
+}
+
+/**
  * A Batch text that did not go out (refused) or may not have (no answer: 'timeout'): back in the box if it is empty
  * in Batch mode; else kept whole (review 4), and「取回草稿」puts it back later — never lost to a short note.
  */
 function batchDraftBack(text, err) {
-  if (err === 'closed') return;   // the reconnect says it, and puts it back ('undelivered')
   const unsure = err === 'timeout';
   if (settings.mode !== 'live' && !input.value) {
     putDraft(text);
@@ -1496,10 +1528,11 @@ function renderDraftBack() {
   draftBackBtn.hidden = !keptDrafts.length || settings.mode === 'live';
   draftBackBtn.textContent = t('draft.back', { n: keptDrafts.length });
 }
-// the oldest first, in front of what is in the box (it was written first); nothing is sent
+// review 5: every kept draft at once, in the order they were written, in front of what is in the box (written after
+// them); nothing is sent. (One at a time, each in front, gave B A C.)
 tap(draftBackBtn, () => {
   if (settings.mode === 'live' || !keptDrafts.length) return;
-  const text = keptDrafts.shift();
+  const text = keptDrafts.splice(0).join('');
   saveKept();
   putDraft(text + input.value);
   renderDraftBack();

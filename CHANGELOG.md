@@ -80,13 +80,21 @@ The Mac's paste builds and checks the whole backup before every clear, treats th
 its generation and writes nothing once another app has written, and tells the phone (`notice` `clipboard_lost`, at
 its next ping) when the clipboard could not be put back after ⌘V.
 
+**Fifth review**: a shortcut waiting for 注音 to finish keeps what it knew when tapped, so a text acked by nobody
+meanwhile drops it too (the same as the shortcuts waiting in line). Batch drafts are kept by message id: a refusal, a
+`late` ack, a timeout and the reconnect's report recover each draft once (a `late` draft put back in the box is not
+kept a second time); 「取回草稿」 puts every kept draft back at once, in the order they were written, in front of the
+box's text. The Mac's clipboard backup takes every format of every item or none (a format that cannot be read means
+no paste), is checked against the change count read with it before the first clear, and when the write and the
+put-back both fail the phone says the clipboard was not put back, as it does after a paste.
+
 **The Mac app** (the only change there): when it knows a `text` or `key` did not go out — no Accessibility
 permission, an event it could not make or that the end-to-end guard held back, a clipboard it could not write — the
 ack is `ok: false` with `err: "permission"` or `err: "inject"` (and `why`), so no Enter follows. Third review: every
-refusal (late, locked, too long, unknown key, permission, inject) is kept with its id, for the latest 200 ids of a
-page (and the latest 32 pages): the same id again gets the same answer, not `ok`, and the id joins `skipped`; a phone
-that logs in again is told the latest 50 of them. Older refusals are not known any more (an old id sent again counts
-as handled). A paste
+refusal (late, locked, too long, unknown key, permission, inject) joins the page's `skipped` list, which keeps its
+latest 200 skipped or refused ids; a phone that logs in again is told the latest 50 of them. While a refused id is
+still in that list, the same id again gets the same refusal, not `ok`; once it has dropped out (or the Mac app
+restarted), an old id sent again counts as handled and its first answer is not known any more. A paste
 makes and checks its clipboard item before clearing the clipboard; a failed write puts the old clipboard back, tries
 again only while nothing else wrote to it, and says `clipboard-lost` (and logs it) when it could not. An ok ack still says only that the Mac sent the text on: it cannot see
 whether the window in front took it. A text shortcut is one acked `text` message, Enter one acked `key`, as before.

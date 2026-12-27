@@ -765,6 +765,102 @@ try {
     check('U 沒有頁面錯誤', !errors.length, errors.join(' | '));
     await ctx.close();
   }
+
+  // ================= review 5 =================
+  // ---------------- V. 甲 typed, its ack lost; 乙 tapped meanwhile waits for 注音: still dropped after the timeout ----
+  if (want('V')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { quick: twoTexts, 'dev.ackms': '1500' } });
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    let aaa = null;
+    wsMode.fn = (dir, m) => {
+      if (dir === 'up' && m.t === 'text' && m.s === 'aaa') aaa = m.id;
+      if (dir === 'down' && m.t === 'ack' && m.id === aaa) return 'handled';   // typed on the Mac; the ack is lost
+      return null;
+    };
+    const logBefore = macLog().length;
+    await tapQuick(page, '甲');
+    await sleep(150);
+    await page.evaluate(() => window.__composeStart('ㄋㄧˇ'));
+    await sleep(100);
+    await tapQuick(page, '乙');                 // waits for the composition (a queue of its own)
+    await sleep(2300);                         // 甲's ack times out meanwhile
+    await page.evaluate(() => window.__composeEnd('ㄋㄧˇ', '你'));
+    await sleep(1000);
+    const log = macLog().slice(logBefore).filter((l) => /^(type|key) /.test(l)).map((l) => l.replace(/ mods.*/, ''));
+    check('V 「甲」ACK 逾時前點的「乙」在等組字 → 組字結束後也不送（不會 aaa、bbb、Enter）', log.includes('type "aaa"') && !log.includes('type "bbb"') && !log.includes('key 36'), JSON.stringify(log));
+    check('V 畫面說明「乙」沒有送出、不確定「甲」', /乙.*沒有送出.*不確定/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    check('V 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- W. Batch drafts by message id: a 'late' refusal recovered once; several kept, back in order ----
+  if (want('W')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { settings: JSON.stringify({ mode: 'buffer' }), 'dev.ackms': '3000' } });
+    const openKb = async () => { await page.evaluate(() => { document.activeElement?.blur(); window.__setKeyboard(0); }); await sleep(150); await page.tap('#btnKeyboard'); await page.evaluate(() => window.__setKeyboard(330)); await sleep(200); };
+    const refuse = (match, err, ms) => (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && match.includes(m.s)) {
+        setTimeout(() => api.toPage({ t: 'ack', id: m.id, ok: false, err, ...(err === 'late' ? { late: 900 } : { why: 'clipboard' }) }), ms);
+        return 'handled';
+      }
+      return null;
+    };
+    await openKb();
+    await page.evaluate(() => window.__type('草稿A1'));
+    wsMode.fn = refuse(['草稿A1'], 'late', 100);   // the link reports a 'late' ack as undelivered too
+    await page.tap('#sendBtn');
+    await sleep(800);
+    const visible1 = await page.isVisible('#draftBack');
+    check('W 「太晚、沒打」的拒絕只復原一次：草稿放回空框，不會另外存一份（取回後不會變成 A1A1）', (await page.inputValue('#input')) === '草稿A1' && !visible1, JSON.stringify({ box: await page.inputValue('#input'), visible1 }));
+    // two drafts kept while new text is in the box: back in the order they were written, before the box's text
+    await page.fill('#input', '');
+    if (visible1) { await page.tap('#draftBack'); await page.fill('#input', ''); }
+    await openKb();
+    await page.evaluate(() => window.__type('A'));
+    wsMode.fn = refuse(['A', 'B'], 'inject', 1500);
+    await page.tap('#sendBtn');
+    await sleep(100);
+    await openKb();
+    await page.evaluate(() => window.__type('B'));
+    await sleep(1800);                         // A refused: kept (the box has B)
+    await page.tap('#sendBtn');
+    await sleep(100);
+    await openKb();
+    await page.evaluate(() => window.__type('C'));
+    await sleep(1800);                         // B refused: kept (the box has C)
+    if (await page.isVisible('#draftBack')) await page.tap('#draftBack');
+    await sleep(200);
+    check('W 兩份草稿 A、B 存著、框裡是 C → 取回後是 ABC（照原本的順序）', (await page.inputValue('#input')) === 'ABC', await page.inputValue('#input'));
+    // a timeout puts D back; the reconnect then reports D as not typed: not recovered a second time
+    await page.fill('#input', '');
+    await openKb();
+    await page.evaluate(() => window.__type('D'));
+    wsMode.fn = (dir, m) => (dir === 'up' && m.t === 'text' && m.s === 'D' ? 'handled' : null);   // the Mac never gets it
+    await page.tap('#sendBtn');
+    await sleep(3500);                         // no ack: timeout, D back in the empty box
+    const afterTimeout = await page.inputValue('#input');
+    wsMode.fn = null;
+    wsMode.sockets.at(-1).close();
+    await sleep(4500);                         // reconnected: the Mac's last id is before D, so the page reports D
+    check('W 逾時已放回的草稿，重連時又被回報沒打 → 不再復原第二次（框裡只有一個 D、沒有「取回草稿」）', afterTimeout === 'D' && (await page.inputValue('#input')) === 'D' && !(await page.isVisible('#draftBack')), JSON.stringify({ afterTimeout, box: await page.inputValue('#input'), back: await page.isVisible('#draftBack'), banner: await page.textContent('#banner') }));
+    check('W 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- X. the Mac could not write its clipboard nor put it back: the clipboard warning ----------------
+  if (want('X')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true });
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && m.s === '繼續') { api.toPage({ t: 'ack', id: m.id, ok: false, err: 'inject', why: 'clipboard-lost' }); return 'handled'; }
+      return null;
+    };
+    await tapQuick(page, '繼續');
+    await sleep(600);
+    check('X 寫入和還原都失敗（clipboard-lost）→ 畫面也警告剪貼簿沒能放回', /剪貼簿也沒能放回/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    check('X 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   await server.stop();

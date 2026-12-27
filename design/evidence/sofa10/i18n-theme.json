@@ -68,7 +68,7 @@
   {
    "name": "start (ja-JP, system light): every frame from the first is light (18 frames), no frame shows empty buttons",
    "ok": true,
-   "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"en\",\"pending\":true,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"\"}}"
+   "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"en\",\"pending\":false,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"Live\"}}"
   },
   {
    "name": "start (ja-JP, system light): no page error",
@@ -83,7 +83,7 @@
   {
    "name": "start (en-US, system light, saved {\"theme\":\"dark\"}): every frame from the first is dark (18 frames), no frame shows empty buttons",
    "ok": true,
-   "detail": "{\"first\":{\"theme\":\"dark\",\"lang\":\"en\",\"pending\":true,\"bg\":\"rgb(0, 0, 0)\",\"mode\":\"\"}}"
+   "detail": "{\"first\":{\"theme\":\"dark\",\"lang\":\"en\",\"pending\":false,\"bg\":\"rgb(0, 0, 0)\",\"mode\":\"Live\"}}"
   },
   {
    "name": "start (en-US, system light, saved {\"theme\":\"dark\"}): no page error",
@@ -96,9 +96,9 @@
    "detail": "{\"lang\":\"zh-Hant\",\"theme\":\"light\",\"bar\":\"#f2f3f5\",\"status\":\"default\",\"mode\":\"即時\",\"title\":\"設定\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(242, 243, 245)\",\"input\":\"\",\"stored\":{\"lang\":null,\"theme\":\"light\"}}"
   },
   {
-   "name": "start (zh-TW, system dark, saved {\"theme\":\"light\"}): every frame from the first is light (19 frames), no frame shows empty buttons",
+   "name": "start (zh-TW, system dark, saved {\"theme\":\"light\"}): every frame from the first is light (17 frames), no frame shows empty buttons",
    "ok": true,
-   "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"zh-Hant\",\"pending\":true,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"\"}}"
+   "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"zh-Hant\",\"pending\":false,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"即時\"}}"
   },
   {
    "name": "start (zh-TW, system dark, saved {\"theme\":\"light\"}): no page error",
@@ -126,9 +126,9 @@
    "detail": "{\"lang\":\"en\",\"theme\":\"dark\",\"bar\":\"#000000\",\"status\":\"black-translucent\",\"mode\":\"Live\",\"title\":\"Settings\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(0, 0, 0)\",\"input\":\"\",\"stored\":{\"lang\":\"en\",\"theme\":\"dark\"}}"
   },
   {
-   "name": "start (zh-TW, system light, saved {\"lang\":\"en\",\"theme\":\"dark\"}): every frame from the first is dark (17 frames), no frame shows empty buttons",
+   "name": "start (zh-TW, system light, saved {\"lang\":\"en\",\"theme\":\"dark\"}): every frame from the first is dark (19 frames), no frame shows empty buttons",
    "ok": true,
-   "detail": "{\"first\":{\"theme\":\"dark\",\"lang\":\"en\",\"pending\":false,\"bg\":\"rgb(0, 0, 0)\",\"mode\":\"Live\"}}"
+   "detail": "{\"first\":{\"theme\":\"dark\",\"lang\":\"en\",\"pending\":true,\"bg\":\"rgb(0, 0, 0)\",\"mode\":\"\"}}"
   },
   {
    "name": "start (zh-TW, system light, saved {\"lang\":\"en\",\"theme\":\"dark\"}): no page error",
@@ -201,7 +201,7 @@
    "detail": "{\"lang\":\"en\",\"theme\":\"dark\",\"bar\":\"#000000\",\"status\":\"black-translucent\",\"mode\":\"Live\",\"title\":\"Settings\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(0, 0, 0)\",\"input\":\"\",\"stored\":{\"lang\":\"auto\",\"theme\":\"dark\"}}"
   },
   {
-   "name": "the whole run on one connection per page load; no page error (switch took 5362 ms of test time)",
+   "name": "the whole run on one connection per page load; no page error (switch took 5351 ms of test time)",
    "ok": true,
    "detail": ""
   },

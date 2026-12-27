@@ -47,6 +47,7 @@ export class Link {
     this.nextId = 1;
     this.pending = []; // text/keys sent and not acked yet, in order
     this.waiters = new Map(); // id → resolve, for sendAcked (one step that waits for the last one's ack)
+    this.unsure = 0;           // texts whose ack never came (sendAcked timed out): typed or not, nobody knows
     this.ackTimeoutMs = 15000; // sendAcked gives up after this (a 2,000-character text typed key by key takes a few s)
     this.ws = null;
     this.state = 'offline';
@@ -191,6 +192,7 @@ export class Link {
     }
     if (!chain) this.outSeq++;
     const msg = { ...obj, id: this.nextId++ };
+    this.lastId = msg.id;   // review 5: the page keys what it may have to recover by this id
     this.pending.push({ msg, sentAt: performance.now() });
     this.raw({ ...msg, sent: Date.now() });
     return msg.id;
@@ -210,13 +212,15 @@ export class Link {
       // on it — the next text shortcut — is not held up for good; a late ack then finds nobody waiting
       // Review 4: nobody knows whether the Mac typed it. What was queued behind it (a ⏎, the next shortcut) must not
       // go now — it could join this text to the next one ("AB" + ⏎): counted as something sent.
+      // review 5: `unsure` counts these; a shortcut remembers it when tapped (in either queue) and is dropped if it moved
       const timer = setTimeout(() => {
         if (this.waiters.get(id) !== done) return;
         this.waiters.delete(id);
         this.outSeq++;
-        resolve({ ok: false, err: 'timeout' });
+        this.unsure++;
+        resolve({ ok: false, err: 'timeout', id });
       }, this.ackTimeoutMs);
-      const done = (r) => { clearTimeout(timer); resolve(r); };
+      const done = (r) => { clearTimeout(timer); resolve({ ...r, id }); };
       this.waiters.set(id, done);
     });
   }

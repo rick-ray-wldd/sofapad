@@ -1,0 +1,49 @@
+{
+ "web": "review5-before",
+ "pass": 3,
+ "total": 9,
+ "results": [
+  {
+   "name": "V 「甲」ACK 逾時前點的「乙」在等組字 → 組字結束後也不送（不會 aaa、bbb、Enter）",
+   "ok": false,
+   "detail": "[\"type \\\"aaa\\\"\",\"type \\\"你\\\"\",\"type \\\"bbb\\\"\",\"key 36\"]"
+  },
+  {
+   "name": "V 畫面說明「乙」沒有送出、不確定「甲」",
+   "ok": false,
+   "detail": "「甲」：Mac 沒有回應文字，沒有按 Enter。請看一下 Mac 上的畫面。"
+  },
+  {
+   "name": "V 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "W 「太晚、沒打」的拒絕只復原一次：草稿放回空框，不會另外存一份（取回後不會變成 A1A1）",
+   "ok": false,
+   "detail": "{\"box\":\"草稿A1\",\"visible1\":true}"
+  },
+  {
+   "name": "W 兩份草稿 A、B 存著、框裡是 C → 取回後是 ABC（照原本的順序）",
+   "ok": false,
+   "detail": "AC"
+  },
+  {
+   "name": "W 逾時已放回的草稿，重連時又被回報沒打 → 不再復原第二次（框裡只有一個 D、沒有「取回草稿」）",
+   "ok": false,
+   "detail": "{\"afterTimeout\":\"D\",\"box\":\"D\",\"back\":true,\"banner\":\"連線中斷，「D」沒有打到 Mac，也不會自動補送（以免打進別的視窗）。\"}"
+  },
+  {
+   "name": "W 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "X 寫入和還原都失敗（clipboard-lost）→ 畫面也警告剪貼簿沒能放回",
+   "ok": false,
+   "detail": "Mac 沒能把它送出去（事件或剪貼簿失敗），也就沒有按後面的 Enter"
+  },
+  {
+   "name": "X 沒有頁面錯誤",
+   "ok": true
+  }
+ ]
+}

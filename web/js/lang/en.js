@@ -344,6 +344,7 @@ export default {
   'note.batch.keptUnsure': 'The Mac did not answer for the text: it may or may not have been typed, and Enter was not pressed. The draft is kept: check the Mac’s screen, then tap “Get draft back” if needed.',
   'note.draft.back': 'The draft is back at the start of the box. Nothing was sent.',
   'draft.back': (p) => `↩︎ Get draft back${p.n > 1 ? ` (${p.n})` : ''}`,
+  'note.mac.clipboardNotBack': '. Its clipboard could not be put back either (it may be empty now).',
   'note.mac.clipboardLost': 'After pasting, the Mac could not put its clipboard back (it may now be empty or hold the pasted text).',
   'quick.err.full': 'At most {n} shortcuts',
   'quick.err.there': '“{label}” is already in the row',

@@ -151,7 +151,7 @@ final class SOFA14ClipboardTests: XCTestCase {
 
     private func put(_ b: Board, backup: Bool = true) -> String? {
         let saved = b.holds
-        return ClipboardSteps.put(prepare: { ["pasted"] }, makeBackup: { backup ? saved : nil }, clear: b.clear,
+        return ClipboardSteps.put(prepare: { ["pasted"] }, makeBackup: { backup ? saved : nil }, captured: b.count, clear: b.clear,
                                   write: b.write, writeBack: b.write, changeCount: { b.count })
     }
 
@@ -193,6 +193,27 @@ final class SOFA14ClipboardTests: XCTestCase {
                                               writeBack: b.write, changeCount: { b.count }), .theirs)
         XCTAssertEqual(b.holds, ["copied later"])
         _ = ours
+    }
+
+    /// Review 5: a format that cannot be read makes no backup at all (not a partial one put back as if whole).
+    func testAFormatThatCannotBeReadMakesNoBackup() {
+        XCTAssertNil(ClipboardSteps.whole([[("public.utf8-plain-text", Data("a".utf8)), ("com.app.private", nil)]]))
+        XCTAssertEqual(ClipboardSteps.whole([[("t", Data("a".utf8))], []])?.count, 2)
+        XCTAssertEqual(ClipboardSteps.whole([[(String, Data?)]]())?.count, 0, "an empty clipboard is a whole backup")
+    }
+
+    /// Review 5, fails before the fix: another app copies while the backup is being built (after the clipboard was
+    /// read): the first clear wiped what it had just copied.
+    func testACopyWhileTheBackupIsBuiltIsNotCleared() {
+        let b = Board()
+        let captured = b.count
+        let why = ClipboardSteps.put(prepare: { ["pasted"] }, makeBackup: { () -> [String]? in
+            b.holds = ["other app"]; b.count += 1   // copied meanwhile
+            return ["Ray's text"]
+        }, captured: captured, clear: b.clear, write: b.write, writeBack: b.write, changeCount: { b.count })
+        XCTAssertEqual(why, "clipboard")
+        XCTAssertEqual(b.holds, ["other app"])
+        XCTAssertEqual(b.clears, 0)
     }
 
     /// The phone hears of a put-back that failed after its ack went.

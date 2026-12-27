@@ -31,7 +31,7 @@ final class CGInjector: InputInjector {
     private var lastClick: (button: MouseButton, time: TimeInterval, location: CGPoint, count: Int64)?
     private var cachedPermission: (value: Bool, at: TimeInterval)?
     private var pacer = InjectionPacer()
-    private var clipboardKeeper = ClipboardKeeper<[[(NSPasteboard.PasteboardType, Data)]]>()
+    private var clipboardKeeper = ClipboardKeeper<[[(NSPasteboard.PasteboardType, Data)]]?>()   // nil: not readable whole
     /// The first reason an event of the current `type` / `key` did not go out (SOFA-14 review); see takeFailure().
     private var failure: String?
     func takeFailure() -> String? { defer { failure = nil }; return failure }
@@ -307,14 +307,16 @@ final class CGInjector: InputInjector {
     private func paste(_ text: String) {
         let work = {
             let pb = self.pasteboard
-            let saved = self.clipboardKeeper.snapshotForPaste(changeCount: pb.changeCount) {
-                (pb.pasteboardItems ?? []).map { item in
-                    item.types.compactMap { t in item.data(forType: t).map { (t, $0) } }
-                }
+            // review 5: every format of every item, or nothing (a format that cannot be read makes no backup, and no
+            // paste); `captured` is the clipboard's change count when it was read, checked again before the first clear
+            let captured = pb.changeCount
+            let saved = self.clipboardKeeper.snapshotForPaste(changeCount: captured) {
+                ClipboardSteps.whole((pb.pasteboardItems ?? []).map { item in item.types.map { t in (t, item.data(forType: t)) } })
             }
             // review 4: the backup is built (and every piece checked) before each clear; the clipboard's change count
             // after our clear is our generation, and nothing is written once it has moved on
             let makeBackup = { () -> [NSPasteboardItem]? in
+                guard let saved else { return nil }
                 var items: [NSPasteboardItem] = []
                 for pairs in saved {
                     let it = NSPasteboardItem()
@@ -330,7 +332,7 @@ final class CGInjector: InputInjector {
                 _ = item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
                 _ = item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
                 return item
-            }, makeBackup: makeBackup, clear: { pb.clearContents() }, write: { pb.writeObjects([$0]) },
+            }, makeBackup: makeBackup, captured: captured, clear: { pb.clearContents() }, write: { pb.writeObjects([$0]) },
                writeBack: writeBack, changeCount: { pb.changeCount })
             if let why {
                 self.failed(why)
