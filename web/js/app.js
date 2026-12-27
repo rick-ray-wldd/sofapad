@@ -372,11 +372,16 @@ function onEvent(m) {
     case 'undelivered': {
       // Sent just before the connection dropped and not typed on the Mac. Never sent again (D-30): another window
       // may be in front by now. Said here; in 整段 an empty box gets the text back so 送出 can send it on purpose.
-      // review 5: a Batch text is recovered by its id, once (its refusal or 'late' ack may report it too)
-      const own = m.items.filter((x) => x.t === 'text' && (batchSent.has(x.id) || batchRecovered.has(x.id)));
-      for (const x of own) recoverDraft(x.id, m.late ? 'late' : 'closed');   // nothing if it was recovered already
-      if (own.length && own.length === m.items.length) break;
-      m = { ...m, items: m.items.filter((x) => !own.includes(x)) };
+      // review 6: one pass, in the order the report gives (the order they were sent): a Batch text already recovered
+      // (refused, timed out) is left out by its id; the others — Batch drafts and text shortcuts alike — come back
+      // together, in that order (a shortcut A then a draft B is "AB", not "BA")
+      const items = m.items.filter((x) => !(x.t === 'text' && batchRecovered.has(x.id)));
+      const drafts = [];
+      for (const x of items) {
+        if (x.t === 'text' && batchSent.has(x.id)) { batchSent.delete(x.id); batchRecovered.add(x.id); drafts.push(x.s); }
+      }
+      if (!items.length) break;
+      m = { ...m, items };
       const text = m.items.filter((x) => x.t === 'text').map((x) => x.s).join('');
       const keys = m.items.filter((x) => x.t === 'key').length;
       const say = (key) => () => t(key, {
@@ -385,7 +390,9 @@ function onEvent(m) {
       });
       inputLog.add('undelivered', { len: text.length, tail: text.slice(-16) });
       if (settings.mode === 'live') {
-        // the box no longer matches what the Mac has: start clean (the Mac keeps what it typed)
+        // the box no longer matches what the Mac has: start clean (the Mac keeps what it typed); a Batch draft sent
+        // before switching is kept whole for「取回草稿」(review 6: here, in this pass, so it keeps its place)
+        if (drafts.length) keepDraft(drafts.join(''));
         input.value = '';
         live.reset();
         lastSeen = '';
@@ -1452,8 +1459,14 @@ function sendBuffered() {
   // text shortcut. The draft leaves the box now (as before); when the text did not go out it comes back.
   const session = link.session;
   const pending = link.sendAcked({ t: 'text', s: text, at: Date.now() });
+  const id = pending.id;   // review 6: the id this text got — never another message's
+  if (id == null) {
+    // it could not go (the socket was closing while the dot still showed ready): the draft simply stays in the box,
+    // and no id is kept for it
+    note(() => t('note.bufferOffline'), 5000);
+    return;
+  }
   const seq = link.outSeq;
-  const id = link.lastId;
   batchSent.set(id, { text, closed: false });   // review 5: recovered at most once, whatever reports it first
   batchWaiting = true;
   clearSent(text);
@@ -1462,7 +1475,7 @@ function sendBuffered() {
     batchWaiting = false;
     if (!r.ok) {
       if (r.err === 'closed') { const e = batchSent.get(id); if (e) e.closed = true; return; }   // the reconnect tells
-      recoverDraft(id, r.err);
+      recoverDraft(id, r.err, r.why);
       return;
     }
     batchSent.delete(id);
@@ -1482,12 +1495,12 @@ let batchWaiting = false;
  */
 const batchSent = new Map();
 const batchRecovered = new Set();   // ids already recovered: a later report of the same id (a reconnect after a timeout) is ignored
-function recoverDraft(id, err) {
+function recoverDraft(id, err, why) {
   const e = batchSent.get(id);
   if (!e) return false;
   batchSent.delete(id);
   batchRecovered.add(id);
-  batchDraftBack(e.text, err);
+  batchDraftBack(e.text, err, why);
   return true;
 }
 
@@ -1495,14 +1508,16 @@ function recoverDraft(id, err) {
  * A Batch text that did not go out (refused) or may not have (no answer: 'timeout'): back in the box if it is empty
  * in Batch mode; else kept whole (review 4), and「取回草稿」puts it back later — never lost to a short note.
  */
-function batchDraftBack(text, err) {
+function batchDraftBack(text, err, why) {
   const unsure = err === 'timeout';
+  // review 6: this note replaces the ack's; when the Mac's clipboard could not be put back either, it says so too
+  const clip = why === 'clipboard-lost' ? () => ' ' + t('note.mac.clipboardNotBackAlso') : () => '';
   if (settings.mode !== 'live' && !input.value) {
     putDraft(text);
-    note(() => t(unsure ? 'note.batch.timeoutBack' : 'note.batch.back'), 8000);
+    note(() => t(unsure ? 'note.batch.timeoutBack' : 'note.batch.back') + clip(), 9000);
   } else {
     keepDraft(text);
-    note(() => t(unsure ? 'note.batch.keptUnsure' : 'note.batch.kept'), 9000);
+    note(() => t(unsure ? 'note.batch.keptUnsure' : 'note.batch.kept') + clip(), 9000);
   }
 }
 

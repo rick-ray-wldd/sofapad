@@ -233,8 +233,8 @@ What each search covers (after the fourth review): the **text** of every added l
 the list above; the **screenshots** as bytes with `strings` (file names, metadata and text chunks), which does not
 read what the picture shows — what they show was looked at by eye; the **test records** (`design/evidence/*.json`)
 with the same list. Those records hold random values a dry-run Mac server on 127.0.0.1 makes up: the `boot` id, made
-once when the server starts and shared by every connection to it until it stops, and the pairing `nonce`, new for
-each connection and used for its one login. Neither is tied to an account, computer or person, and both are gone
+once when the server starts and shared by every connection to it until it stops, and the pairing `nonce`: each connection
+gets one, the challenge for proving the token on that connection. Neither is tied to an account, computer or person, and both are gone
 with the test run; they are not the internal ids the list is about.
 
 ## 4.5.2 (2026-11-19)

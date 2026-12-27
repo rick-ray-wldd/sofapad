@@ -861,6 +861,87 @@ try {
     check('X 沒有頁面錯誤', !errors.length, errors.join(' | '));
     await ctx.close();
   }
+  if (want('X')) {
+    // review 6: the same for a Batch text — the draft's own note keeps the clipboard warning
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { settings: JSON.stringify({ mode: 'buffer' }) } });
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && m.s === '整段草稿') { setTimeout(() => api.toPage({ t: 'ack', id: m.id, ok: false, err: 'inject', why: 'clipboard-lost' }), 300); return 'handled'; }
+      return null;
+    };
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    await page.evaluate(() => window.__type('整段草稿'));
+    await page.tap('#sendBtn');
+    await sleep(900);
+    const banner = await page.textContent('#banner');
+    check('X 整段送出：寫入和還原都失敗 → 草稿放回框裡，提示也警告剪貼簿沒能放回', (await page.inputValue('#input')) === '整段草稿' && /放回框裡/.test(banner) && /剪貼簿也沒能放回/.test(banner), JSON.stringify({ box: await page.inputValue('#input'), banner }));
+    check('X 整段：沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ================= review 6 =================
+  const batchPhone = (extra = {}) => phone({ route: true, stored: { quick: twoTexts, settings: JSON.stringify({ mode: 'buffer' }), 'dev.ackms': '20000', ...extra } });
+  const openKbOn = async (page) => { await page.evaluate(() => { document.activeElement?.blur(); window.__setKeyboard(0); }); await sleep(150); await page.tap('#btnKeyboard'); await page.evaluate(() => window.__setKeyboard(330)); await sleep(200); };
+
+  // ---------------- Y. the reconnect reports a shortcut's text A, then a Batch draft B: kept as "AB", in that order ----
+  if (want('Y')) {
+    const { ctx, page, errors, wsMode } = await batchPhone();
+    wsMode.fn = (dir, m) => (dir === 'up' && m.t === 'text' ? 'handled' : null);   // the Mac gets neither
+    await openKbOn(page);
+    await tapQuick(page, '甲');                // aaa: waits for its ack
+    await sleep(200);
+    await page.evaluate(() => window.__type('B'));
+    await page.tap('#sendBtn');               // B: waits for its ack
+    await sleep(200);
+    await openKbOn(page);
+    await page.evaluate(() => window.__type('C'));
+    wsMode.fn = null;
+    wsMode.sockets.at(-1).close();
+    await sleep(4500);                         // reconnected: aaa and B were not typed
+    if (await page.isVisible('#draftBack')) await page.tap('#draftBack');
+    await sleep(200);
+    check('Y 重連回報「aaa」（快捷鍵）再「B」（整段草稿），框裡是 C → 取回後是 aaaBC（照原本的順序）', (await page.inputValue('#input')) === 'aaaBC', await page.inputValue('#input'));
+    check('Y 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- Z. 送出 while the socket is closing (the dot still green): B stays; A is still reported ----------
+  if (want('Z')) {
+    const { ctx, page, errors, wsMode } = await batchPhone();
+    wsMode.fn = (dir, m) => (dir === 'up' && m.t === 'text' ? 'handled' : null);
+    await openKbOn(page);
+    await page.evaluate(() => {   // the page's socket, caught at its next send
+      const orig = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (d) { window.__ws = this; return orig.call(this, d); };
+    });
+    await tapQuick(page, '甲');                // aaa: sent, no ack yet
+    await sleep(200);
+    await page.evaluate(() => window.__type('B'));
+    const sentBefore = wsMode.up.filter((m) => m.t === 'text').length;
+    await page.evaluate(() => {
+      const ws = window.__ws;
+      const own = Object.getOwnPropertyDescriptor(ws, 'readyState');
+      window.__restoreWs = () => { delete ws.readyState; if (own) Object.defineProperty(ws, 'readyState', own); };
+      Object.defineProperty(ws, 'readyState', { configurable: true, get() { return 2; }, set() {} });   // CLOSING
+    });
+    await page.tap('#sendBtn');
+    await sleep(300);
+    await page.evaluate(() => window.__restoreWs());
+    const box1 = await page.inputValue('#input');
+    const sentB = wsMode.up.filter((m) => m.t === 'text').length - sentBefore;
+    check('Z 連線正在關閉時按送出 → B 沒有送出、留在框裡', box1 === 'B' && sentB === 0, JSON.stringify({ box1, sentB }));
+    wsMode.fn = null;
+    wsMode.sockets.at(-1).close();
+    await sleep(4500);                         // reconnected: the Mac reports aaa as not typed
+    const banner = await page.textContent('#banner');
+    const back = await page.isVisible('#draftBack');
+    if (back) await page.tap('#draftBack');
+    await sleep(200);
+    check('Z 「aaa」沒有被誤標成已復原：重連時照樣說明並存起來（取回後 aaaB）', /aaa/.test(banner) && back && (await page.inputValue('#input')) === 'aaaB', JSON.stringify({ banner, back, box: await page.inputValue('#input') }));
+    check('Z 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   await server.stop();

@@ -192,7 +192,6 @@ export class Link {
     }
     if (!chain) this.outSeq++;
     const msg = { ...obj, id: this.nextId++ };
-    this.lastId = msg.id;   // review 5: the page keys what it may have to recover by this id
     this.pending.push({ msg, sentAt: performance.now() });
     this.raw({ ...msg, sent: Date.now() });
     return msg.id;
@@ -205,8 +204,11 @@ export class Link {
    * (a text shortcut's ⏎ after its text).
    */
   sendAcked(obj, opts) {
-    return new Promise((resolve) => {
+    // review 6: the promise carries the id this message got (`.id`), or null when it could not go (nothing sent)
+    let sentId = null;
+    const p = new Promise((resolve) => {
       const id = this.sendReliable(obj, opts);
+      sentId = id;
       if (id == null) { resolve({ ok: false, err: 'notsent' }); return; }
       // no answer in time (a message the Mac could not read gets an error without an id): 'timeout', so whatever waits
       // on it — the next text shortcut — is not held up for good; a late ack then finds nobody waiting
@@ -223,6 +225,8 @@ export class Link {
       const done = (r) => { clearTimeout(timer); resolve({ ...r, id }); };
       this.waiters.set(id, done);
     });
+    p.id = sentId;
+    return p;
   }
 
   /** Every step still waiting for an ack is answered 'closed': its ack, if any, can't come on this connection. */
@@ -333,7 +337,7 @@ export class Link {
           if (m.ok === false && m.err === 'late') { this.onEvent({ t: 'undelivered', items: [p.msg], late: m.late }); }
         }
         const w = this.waiters.get(m.id);
-        if (w) { this.waiters.delete(m.id); w(m.ok === false ? { ok: false, err: m.err || 'refused' } : { ok: true }); }
+        if (w) { this.waiters.delete(m.id); w(m.ok === false ? { ok: false, err: m.err || 'refused', why: m.why } : { ok: true }); }
         this.onEvent(m);
         if (this.pending.length === 0) this.onEvent({ t: 'drained' });
         return;

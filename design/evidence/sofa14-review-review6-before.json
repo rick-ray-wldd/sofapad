@@ -1,0 +1,46 @@
+{
+ "web": "review6-before",
+ "pass": 6,
+ "total": 9,
+ "results": [
+  {
+   "name": "X 寫入和還原都失敗（clipboard-lost）→ 畫面也警告剪貼簿沒能放回",
+   "ok": true
+  },
+  {
+   "name": "X 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "X 整段送出：寫入和還原都失敗 → 草稿放回框裡，提示也警告剪貼簿沒能放回",
+   "ok": false,
+   "detail": "{\"box\":\"整段草稿\",\"banner\":\"文字沒有送到 Mac，放回框裡了，也沒有按 Enter。\"}"
+  },
+  {
+   "name": "X 整段：沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "Y 重連回報「aaa」（快捷鍵）再「B」（整段草稿），框裡是 C → 取回後是 aaaBC（照原本的順序）",
+   "ok": false,
+   "detail": "BaaaC"
+  },
+  {
+   "name": "Y 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "Z 連線正在關閉時按送出 → B 沒有送出、留在框裡",
+   "ok": true
+  },
+  {
+   "name": "Z 「aaa」沒有被誤標成已復原：重連時照樣說明並存起來（取回後 aaaB）",
+   "ok": false,
+   "detail": "{\"banner\":\"\",\"back\":false,\"box\":\"B\"}"
+  },
+  {
+   "name": "Z 沒有頁面錯誤",
+   "ok": true
+  }
+ ]
+}

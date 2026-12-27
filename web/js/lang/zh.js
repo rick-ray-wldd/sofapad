@@ -342,6 +342,7 @@ export default {
   'note.batch.keptUnsure': 'Mac 沒有回應文字，不確定有沒有打進去，也沒有按 Enter。草稿先存起來了：看過 Mac 上的畫面後，可以按「取回草稿」。',
   'note.draft.back': '草稿放回框的最前面了，還沒有送出。',
   'draft.back': (p) => `↩︎ 取回草稿${p.n > 1 ? `（${p.n}）` : ''}`,
+  'note.mac.clipboardNotBackAlso': 'Mac 的剪貼簿也沒能放回原本的內容（現在可能是空的）。',
   'note.mac.clipboardNotBack': '。剪貼簿也沒能放回原本的內容（現在可能是空的）。',
   'note.mac.clipboardLost': 'Mac 貼上之後，沒能把剪貼簿放回原本的內容（剪貼簿現在可能是空的或是剛貼上的字）。',
   'quick.err.full': '快捷鍵最多 {n} 個',

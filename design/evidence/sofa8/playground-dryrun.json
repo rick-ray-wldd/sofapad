@@ -30,7 +30,7 @@
   "mode": "full",
   "current": "summary",
   "rec": true,
-  "elapsedMs": 223897,
+  "elapsedMs": 223284,
   "total": {
    "done": 30,
    "all": 30
@@ -56,12 +56,12 @@
     },
     "manual": [],
     "times": {
-     "move": 6648,
-     "click": 25457,
-     "rightclick": 30426,
-     "scroll": 45880,
-     "drag": 58038,
-     "draglock": 64022
+     "move": 6697,
+     "click": 25468,
+     "rightclick": 30456,
+     "scroll": 46047,
+     "drag": 58225,
+     "draglock": 64169
     }
    },
    "2": {
@@ -76,10 +76,10 @@
     },
     "manual": [],
     "times": {
-     "live": 82131,
-     "buffer": 88455,
-     "zhuyin": 97824,
-     "dictation": 105132
+     "live": 82267,
+     "buffer": 88629,
+     "zhuyin": 98064,
+     "dictation": 105255
     }
    },
    "3": {
@@ -93,9 +93,9 @@
     },
     "manual": [],
     "times": {
-     "sent1": 122643,
-     "sent2": 124895,
-     "clean": 124895
+     "sent1": 122882,
+     "sent2": 125142,
+     "clean": 125143
     }
    },
    "4": {
@@ -110,10 +110,10 @@
     },
     "manual": [],
     "times": {
-     "arrows": 138206,
-     "word": 138239,
-     "select": 143146,
-     "fixed": 144023
+     "arrows": 138361,
+     "word": 138390,
+     "select": 143307,
+     "fixed": 144168
     }
    },
    "5": {
@@ -129,11 +129,11 @@
     },
     "manual": [],
     "times": {
-     "selectall": 158623,
-     "copy": 159136,
-     "paste": 162155,
-     "undo": 162676,
-     "screenshot": 175759
+     "selectall": 158718,
+     "copy": 159217,
+     "paste": 161591,
+     "undo": 162095,
+     "screenshot": 175104
     }
    },
    "6": {
@@ -150,10 +150,10 @@
      "mission"
     ],
     "times": {
-     "zoomin": 183726,
-     "zoomout": 185069,
-     "away": 187638,
-     "mission": 194704
+     "zoomin": 183027,
+     "zoomout": 184392,
+     "away": 186930,
+     "mission": 194030
     }
    },
    "7": {
@@ -172,10 +172,10 @@
      "landscape"
     ],
     "times": {
-     "enter": 206526,
-     "portrait": 216018,
-     "reorder": 217416,
-     "landscape": 218734
+     "enter": 205870,
+     "portrait": 215376,
+     "reorder": 216807,
+     "landscape": 218119
     }
    }
   }
@@ -184,16 +184,16 @@
   "⌘C（拷貝「SofaPad is handy」到模擬剪貼簿）",
   "⌘V（貼上模擬剪貼簿的「SofaPad is handy」）",
   "⌃⇧⌘4：拖一塊範圍截圖",
-  "截圖 264×67 存到剪貼簿",
+  "截圖 258×67 存到剪貼簿",
   "⌘V（貼上模擬剪貼簿裡的截圖）",
   "切到右邊的桌面",
   "回到左邊的桌面（這一頁）",
   "Mission Control 打開",
   "Mission Control 收起"
  ],
- "macEvents": 3650,
+ "macEvents": 3644,
  "byKind": {
-  "move": 3241,
+  "move": 3235,
   "click": 25,
   "scroll": 240,
   "down": 3,
