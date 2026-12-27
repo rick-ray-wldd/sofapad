@@ -62,26 +62,42 @@ public struct ClipboardKeeper<Snapshot> {
     }
 }
 
-/// SOFA-14 review 3: the steps of a paste that touch the clipboard, apart from NSPasteboard so they can be tested.
+/// SOFA-14 reviews 3–4: the steps of a paste that touch the clipboard, apart from NSPasteboard so they can be tested.
+/// `makeBackup` builds what the clipboard held as new items and checks every piece went in (nil if one did not);
+/// it is called, and must succeed, before each clear. `clear` empties the clipboard and returns its new change count:
+/// that generation is ours. Anything else writing to the clipboard ends our ownership, and nothing more is written.
 public enum ClipboardSteps {
-    /// Puts the text's item on the clipboard. The item is made, and checked, before the clipboard is cleared: when it
-    /// cannot be made, the clipboard is left untouched. When writing it fails, what the clipboard held goes back.
-    /// - Returns: nil when the item is on the clipboard; else why not: `clipboard` (nothing lost) or
-    ///   `clipboard-lost` (what the clipboard held could not be put back).
-    public static func put<Item>(prepare: () -> Item?, replace: (Item) -> Bool,
-                                 putBack: () -> (ok: Bool, count: Int), changeCount: () -> Int) -> String? {
-        guard let item = prepare() else { return "clipboard" }
-        if replace(item) { return nil }
-        return restore(putBack: putBack, changeCount: changeCount) ? "clipboard" : "clipboard-lost"
+    public enum Back: Equatable {
+        case restored   // what it held is back
+        case theirs     // something else wrote to it before we did anything: left alone
+        case failed     // not back (could not be rebuilt or written, or something else wrote in between)
     }
 
-    /// Puts the saved clipboard back. Tried a second time only while the clipboard is still as the first try left
-    /// it: if anything else wrote to it in between, that is the user's now, and it stays.
-    /// - Returns: whether what it held is back.
-    public static func restore(putBack: () -> (ok: Bool, count: Int), changeCount: () -> Int) -> Bool {
-        let first = putBack()
-        if first.ok { return true }
-        guard changeCount() == first.count else { return false }
-        return putBack().ok
+    /// Puts the text's item on the clipboard. Both the item and a full backup are made and checked first: if either
+    /// cannot be made, the clipboard is not touched. When writing the item fails, the backup goes back.
+    /// - Returns: nil when the item is on the clipboard; else why not: `clipboard` (nothing lost) or `clipboard-lost`.
+    public static func put<Item, Backup>(prepare: () -> Item?, makeBackup: () -> Backup?, clear: () -> Int,
+                                         write: (Item) -> Bool, writeBack: (Backup) -> Bool,
+                                         changeCount: () -> Int) -> String? {
+        guard let item = prepare(), makeBackup() != nil else { return "clipboard" }
+        let ours = clear()
+        if write(item) { return nil }
+        return restore(makeBackup: makeBackup, ours: ours, clear: clear, writeBack: writeBack,
+                       changeCount: changeCount) == .restored ? "clipboard" : "clipboard-lost"
+    }
+
+    /// Puts the backup back while the clipboard is still at generation `ours` (as this paste left it); tried twice,
+    /// each time only if nothing else wrote to it since our last clear.
+    public static func restore<Backup>(makeBackup: () -> Backup?, ours: Int, clear: () -> Int,
+                                       writeBack: (Backup) -> Bool, changeCount: () -> Int) -> Back {
+        guard changeCount() == ours else { return .theirs }
+        var generation = ours
+        for _ in 0..<2 {
+            guard let backup = makeBackup() else { return .failed }   // nothing cleared for this try
+            guard changeCount() == generation else { return .failed }  // someone else's now: stop
+            generation = clear()
+            if writeBack(backup) { return .restored }
+        }
+        return .failed
     }
 }

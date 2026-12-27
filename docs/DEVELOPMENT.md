@@ -38,7 +38,7 @@ Debug builds only (4.5, for tests; release builds have none of them, and `tools/
 
 ```bash
 swift test --package-path mac                      # Swift unit tests
-(cd web && node --test test/*.test.mjs)            # JS unit tests
+(cd web && node --test test/*.test.mjs)            # JS unit tests; test/compat.test.mjs: nothing past Safari 14.1 (iOS 14.5) in web/js and style.css
 node --test tools/test/*.test.mjs                  # the test tools' own helpers (tools/lib)
 dist/SofaPad.app/Contents/MacOS/SofaPad --self-test  # real CGEvents built but not posted; 2 items skip while the screen is locked
 

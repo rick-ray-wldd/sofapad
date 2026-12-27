@@ -40,10 +40,11 @@
   color-scheme: light;
   --radius: 14px;
   --gap: 8px;
-  --vvh: 100dvh;
+  --vvh: 100vh;   /* the page sets the visible height from visualViewport at once; 100vh before that */
   --vvtop: 0px;
   --side-w: clamp(250px, 34vw, 290px);   /* landscape column, without the safe area (SOFA-14) */
 }
+@supports (height: 100dvh) { :root { --vvh: 100dvh; } }
 :root[data-theme="dark"] {
   --bg: #000000;
   --panel: #161618;
@@ -169,6 +170,13 @@ button:active, button.active { background: var(--key-active); }
   font-size: 13px;
 }
 .banner.bad { background: var(--bad-soft); color: var(--bad-text); }
+/* review 4: a Batch draft kept whole (refused, or no answer while the box had new text); outside the grid */
+.draft-back {
+  position: fixed; z-index: 40; right: max(12px, env(safe-area-inset-right));
+  top: calc(env(safe-area-inset-top) + 56px);
+  padding: 8px 14px; border-radius: 999px; border: 0;
+  background: var(--accent-fill); color: var(--on-accent); font-size: 14px; font-weight: 600;
+}
 
 /* ---------- workspace: portrait = the touch surface, then the controls ---------- */
 .workspace {

@@ -10,7 +10,7 @@
     "left"
    ],
    "after": [],
-   "dragMs": 1445
+   "dragMs": 1461
   },
   "second": {
    "atLift": [
@@ -22,7 +22,7 @@
     "shift+right"
    ],
    "after": [],
-   "dragMs": 1868
+   "dragMs": 1866
   },
   "fast": {
    "atLift": [
@@ -88,8 +88,8 @@
     "right"
    ],
    "after": [],
-   "dragMs": 2091,
-   "rate": 28.694404591104735
+   "dragMs": 2087,
+   "rate": 28.749401054144705
   }
  },
  "results": [
@@ -126,7 +126,7 @@
   {
    "name": "沒按住就滑過去：不送任何鍵",
    "ok": true,
-   "detail": "{\"atLift\":[],\"after\":[],\"dragMs\":426}"
+   "detail": "{\"atLift\":[],\"after\":[],\"dragMs\":424}"
   },
   {
    "name": "第二指點一下後改成 Shift＋→（選取）",
@@ -136,7 +136,7 @@
   {
    "name": "第二指沒有在觸控板上點擊",
    "ok": true,
-   "detail": "{\"atLift\":[\"right\",\"right\",\"right\",\"shift+right\",\"shift+right\",\"shift+right\"],\"after\":[],\"dragMs\":1868}"
+   "detail": "{\"atLift\":[\"right\",\"right\",\"right\",\"shift+right\",\"shift+right\",\"shift+right\"],\"after\":[],\"dragMs\":1866}"
   },
   {
    "name": "下一次拖曳不再選取",
@@ -151,12 +151,12 @@
   {
    "name": "快速甩動：⌥→（一次一個字詞）",
    "ok": true,
-   "detail": "[\"right\",\"right\",\"opt+right\",\"right\",\"right\",\"right\",\"opt+right\",\"right\",\"right\"]"
+   "detail": "[\"right\",\"right\",\"right\",\"right\",\"right\",\"opt+right\",\"right\",\"right\",\"right\"]"
   },
   {
    "name": "拖很快也最多每秒約 30 下",
    "ok": true,
-   "detail": "60 presses in 2091 ms = 28.7/s"
+   "detail": "60 presses in 2087 ms = 28.7/s"
   },
   {
    "name": "放開手指立刻停（之後 0.8 秒沒有鍵）",

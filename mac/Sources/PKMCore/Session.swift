@@ -423,6 +423,7 @@ public final class ControlSession {
     /// Sends a status message when permission or Secure Input state changed (call on the injection queue).
     public func pushStatusIfChanged() {
         guard isAuthenticated else { return }
+        if let n = injector.takeNotice() { reply(["t": "notice", "k": n]) }
         let p = injector.hasPermission, s = injector.secureInputActive, l = injector.screenLocked
         if p != lastPermission || s != lastSecure || l != lastLocked {
             lastPermission = p

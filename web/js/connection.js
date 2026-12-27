@@ -169,8 +169,8 @@ export class Link {
    *  skips one that was held up in a stalled connection (D-30). */
   send(obj) {
     if (this.state !== 'ready') return;
-    // a button let go (drag lock released) may move the focus on the Mac, like a click
-    if (obj.t === 'click' || obj.t === 'down' || obj.t === 'up' || obj.t === 'caret') this.outSeq++;
+    // a button let go (drag lock released, or every button when the page is hidden) may move the focus on the Mac
+    if (['click', 'down', 'up', 'release_all', 'caret'].includes(obj.t)) this.outSeq++;
     this.raw(obj.t === 'click' || obj.t === 'down' || obj.t === 'caret' ? { ...obj, sent: Date.now() } : obj);
   }
 
@@ -208,9 +208,12 @@ export class Link {
       if (id == null) { resolve({ ok: false, err: 'notsent' }); return; }
       // no answer in time (a message the Mac could not read gets an error without an id): 'timeout', so whatever waits
       // on it — the next text shortcut — is not held up for good; a late ack then finds nobody waiting
+      // Review 4: nobody knows whether the Mac typed it. What was queued behind it (a ⏎, the next shortcut) must not
+      // go now — it could join this text to the next one ("AB" + ⏎): counted as something sent.
       const timer = setTimeout(() => {
         if (this.waiters.get(id) !== done) return;
         this.waiters.delete(id);
+        this.outSeq++;
         resolve({ ok: false, err: 'timeout' });
       }, this.ackTimeoutMs);
       const done = (r) => { clearTimeout(timer); resolve(r); };

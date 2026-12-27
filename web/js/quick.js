@@ -73,13 +73,28 @@ export function shown(v) {
 
 /** A built-in named by `raw.preset`, only when it is one (own property) and of the same kind as the item. */
 export function presetOf(raw) {
-  if (!raw || typeof raw.preset !== 'string' || !Object.hasOwn(PRESETS, raw.preset)) return null;
+  if (!raw || typeof raw.preset !== 'string' || !own(PRESETS, raw.preset)) return null;
   const p = PRESETS[raw.preset];
   return raw.kind == null || raw.kind === p.kind ? p : null;
 }
 
-/** A text (or name) the Mac cannot read: half of a UTF-16 surrogate pair on its own. */
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+/**
+ * A text (or name) the Mac cannot read: half of a UTF-16 surrogate pair on its own. Scanned code unit by code unit:
+ * a regular expression with lookbehind would stop this file from loading on Safari before 16.4 (review 4).
+ */
+export function hasLoneSurrogate(s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (d >= 0xdc00 && d <= 0xdfff) { i++; continue; }
+      return true;
+    }
+    if (c >= 0xdc00 && c <= 0xdfff) return true;
+  }
+  return false;
+}
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // Object.hasOwn needs Safari 15.4
 
 /** Control characters (newline, tab…): the Mac's typing mode turns \n and \t into real Return / Tab presses. */
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -102,7 +117,7 @@ export function problem(raw, { lone = false } = {}) {
   if (raw.preset != null && typeof raw.preset !== 'string') return t('quick.bad.preset', { preset: shown(raw.preset) });
   if (raw.label != null && typeof raw.label !== 'string') return t('quick.bad.label');
   if (typeof raw.label === 'string' && raw.label.trim().length > MAX_LABEL) return t('quick.bad.labelLong', { n: MAX_LABEL });
-  if (typeof raw.label === 'string' && LONE_SURROGATE.test(raw.label)) return t('quick.bad.surrogate');
+  if (typeof raw.label === 'string' && hasLoneSurrogate(raw.label)) return t('quick.bad.surrogate');
   // a built-in is used only as what it is: a key built-in on a text item (or a name that is none) is refused
   if (typeof raw.preset === 'string' && !presetOf(raw)) return t('quick.bad.preset', { preset: shown(raw.preset) });
   const p = presetOf(raw);
@@ -120,7 +135,7 @@ export function problem(raw, { lone = false } = {}) {
     if (typeof text !== 'string' || text === '') return t('quick.err.text');
     if (text.length > MAX_TEXT) return t('quick.bad.textLong', { len: text.length, n: MAX_TEXT });
     if (CONTROL.test(text)) return t('quick.bad.control');
-    if (LONE_SURROGATE.test(text)) return t('quick.bad.surrogate');
+    if (hasLoneSurrogate(text)) return t('quick.bad.surrogate');
     if ('enter' in raw && raw.enter !== undefined && typeof raw.enter !== 'boolean') return t('quick.bad.enter');
     return null;
   }

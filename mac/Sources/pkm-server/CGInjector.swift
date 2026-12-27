@@ -35,6 +35,19 @@ final class CGInjector: InputInjector {
     /// The first reason an event of the current `type` / `key` did not go out (SOFA-14 review); see takeFailure().
     private var failure: String?
     func takeFailure() -> String? { defer { failure = nil }; return failure }
+    /// review 4: told to the phone at its next ping (see InputInjector.takeNotice)
+    private var noticeValue: String?
+    private let noticeLock = NSLock()
+    private var notice: String? {
+        get { noticeLock.lock(); defer { noticeLock.unlock() }; return noticeValue }
+        set { noticeLock.lock(); noticeValue = newValue; noticeLock.unlock() }
+    }
+    func takeNotice() -> String? {
+        noticeLock.lock(); defer { noticeLock.unlock() }
+        let n = noticeValue
+        noticeValue = nil
+        return n
+    }
     private func failed(_ why: String) { if failure == nil { failure = why } }
 
     init(textMode: TextMode) { self.textMode = textMode }
@@ -299,28 +312,26 @@ final class CGInjector: InputInjector {
                     item.types.compactMap { t in item.data(forType: t).map { (t, $0) } }
                 }
             }
-            let back = { () -> (ok: Bool, count: Int) in
-                pb.clearContents()
-                let items = saved.map { pairs -> NSPasteboardItem in
+            // review 4: the backup is built (and every piece checked) before each clear; the clipboard's change count
+            // after our clear is our generation, and nothing is written once it has moved on
+            let makeBackup = { () -> [NSPasteboardItem]? in
+                var items: [NSPasteboardItem] = []
+                for pairs in saved {
                     let it = NSPasteboardItem()
-                    for (t, d) in pairs { it.setData(d, forType: t) }
-                    return it
+                    for (t, d) in pairs { guard it.setData(d, forType: t) else { return nil } }
+                    items.append(it)
                 }
-                let ok = items.isEmpty || pb.writeObjects(items)
-                return (ok, pb.changeCount)
+                return items
             }
-            // SOFA-14 review 3: the item is made and checked before the clipboard is cleared; a failed write puts the
-            // old clipboard back (and says if it could not); no ⌘V then — it would paste whatever was there
+            let writeBack = { (items: [NSPasteboardItem]) -> Bool in items.isEmpty || pb.writeObjects(items) }
             let why = ClipboardSteps.put(prepare: { () -> NSPasteboardItem? in
                 let item = NSPasteboardItem()
                 guard item.setString(text, forType: .string), item.string(forType: .string) == text else { return nil }
                 _ = item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
                 _ = item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
                 return item
-            }, replace: { item in
-                pb.clearContents()
-                return pb.writeObjects([item])
-            }, putBack: back, changeCount: { pb.changeCount })
+            }, makeBackup: makeBackup, clear: { pb.clearContents() }, write: { pb.writeObjects([$0]) },
+               writeBack: writeBack, changeCount: { pb.changeCount })
             if let why {
                 self.failed(why)
                 if why == "clipboard-lost" { self.log("paste: the clipboard could not be put back") }
@@ -332,8 +343,10 @@ final class CGInjector: InputInjector {
             DispatchQueue.main.asyncAfter(deadline: .now() + self.pasteRestoreDelay) {
                 // a newer paste or something the user copied: leave it (the newer paste restores later)
                 guard self.clipboardKeeper.shouldRestore(ours: ours, now: pb.changeCount) else { return }
-                if !ClipboardSteps.restore(putBack: back, changeCount: { pb.changeCount }) {
+                if ClipboardSteps.restore(makeBackup: makeBackup, ours: ours, clear: { pb.clearContents() },
+                                          writeBack: writeBack, changeCount: { pb.changeCount }) == .failed {
                     self.log("paste: the clipboard could not be put back after ⌘V")
+                    self.notice = "clipboard_lost"   // the phone is told at its next ping
                 }
             }
         }

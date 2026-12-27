@@ -229,6 +229,13 @@ main's history already contains. The commit messages were searched with the same
 fixes (a second round of commits) the files, messages and metadata were searched again; the result is in the
 delivery record.
 
+What each search covers (after the fourth review): the **text** of every added line and every commit message, with
+the list above; the **screenshots** as bytes with `strings` (file names, metadata and text chunks), which does not
+read what the picture shows — what they show was looked at by eye; the **test records** (`design/evidence/*.json`)
+with the same list. Those records hold values a dry-run Mac makes up for each run — the `boot` id and pairing `nonce`
+of a server on 127.0.0.1 — which are random, used once, and tied to no account, computer or person; they are not the
+internal ids the list is about.
+
 ## 4.5.2 (2026-11-19)
 
 Before the 4.5.2 commits were handed over, all files they add or change since 4.5.1 (about 1,200 added lines: the page

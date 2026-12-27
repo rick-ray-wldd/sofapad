@@ -1,0 +1,102 @@
+{
+ "web": "review4-before",
+ "pass": 10,
+ "total": 21,
+ "results": [
+  {
+   "name": "O Mac 沒有回應「甲」→ 等候逾時，不按 Enter",
+   "ok": true
+  },
+  {
+   "name": "O 畫面說明 Mac 沒有回應、沒有按 Enter",
+   "ok": true
+  },
+  {
+   "name": "O 在那之前點的「乙」不送（「甲」可能已經打進去了）",
+   "ok": false,
+   "detail": "[\"text aaa\",\"text bbb\",\"key enter\"]"
+  },
+  {
+   "name": "O 佇列沒有卡住：之後再點「乙」照常送出（文字＋Enter）",
+   "ok": true
+  },
+  {
+   "name": "O 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "R 等待文字結果時，空框再按送出 → 不會單獨送 Enter（文字被拒，Mac 的舊草稿不會被送出）",
+   "ok": false,
+   "detail": "[\"text 草稿甲\",\"key enter\",\"ack\"]"
+  },
+  {
+   "name": "R 畫面說明上一段還在等 Mac",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "R 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "R 送出時沒開自動 Enter、等待中才打開 → 這一段不追加 Enter",
+   "ok": false,
+   "detail": "[\"text 草稿乙\",\"ack\",\"key enter\"]"
+  },
+  {
+   "name": "R 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "S Mac 打了「aaa」（文字到了，只是 ACK 丟了）",
+   "ok": true
+  },
+  {
+   "name": "S 沒有按 Enter、也沒有接著打「bbb」（不會變成 aaabbb 再按 Enter）",
+   "ok": false,
+   "detail": "[\"type \\\"aaa\\\"\",\"type \\\"bbb\\\"\",\"key 36\"]"
+  },
+  {
+   "name": "S 畫面說明「乙」沒有送出，因為不確定「甲」有沒有打進去",
+   "ok": false,
+   "detail": "「甲」：Mac 沒有回應文字，沒有按 Enter。請看一下 Mac 上的畫面。"
+  },
+  {
+   "name": "S 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "T 被拒時框裡已有新草稿 → 新草稿不動，出現「取回草稿」",
+   "ok": false,
+   "detail": "新的"
+  },
+  {
+   "name": "T 畫面說明沒送到、草稿存起來了",
+   "ok": false,
+   "detail": "「第一段很長的草稿，超過二十四個字的內容，一定要完…」沒有送到 Mac，也沒有按 Enter（框裡已經有新的字，沒有放回）。"
+  },
+  {
+   "name": "T 按「取回草稿」→ 完整草稿（不只前 24 字）放回框的最前面，沒有送出",
+   "ok": false,
+   "detail": "新的"
+  },
+  {
+   "name": "T Mac 沒有回應（逾時）→ 也存起來，並說「不確定有沒有打進去」（和被拒分開說）",
+   "ok": false,
+   "detail": "「第二段」沒有送到 Mac，也沒有按 Enter（框裡已經有新的字，沒有放回）。"
+  },
+  {
+   "name": "T 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "U 鎖定拖曳時切到背景（Mac 放開所有按鈕）→ 等候中的「甲」不按 Enter",
+   "ok": false,
+   "detail": "[\"text aaa\",\"release_all\",\"key enter\"]"
+  },
+  {
+   "name": "U 沒有頁面錯誤",
+   "ok": true
+  }
+ ]
+}

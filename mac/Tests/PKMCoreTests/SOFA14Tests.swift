@@ -122,39 +122,93 @@ final class SOFA14AckTests: XCTestCase {
     }
 }
 
-/// Review 3: the clipboard steps of a paste (CGInjector uses them with NSPasteboard).
+/// Reviews 3–4: the clipboard steps of a paste (CGInjector uses them with NSPasteboard), on a model clipboard: a
+/// change count, what it holds, and another app that copies something right after one of our clears. Like
+/// NSPasteboard, a write only lands while the clipboard is still at the generation our last clear made.
 final class SOFA14ClipboardTests: XCTestCase {
-    /// An item that cannot be made: the clipboard is not cleared at all.
-    func testAnItemThatCannotBeMadeLeavesTheClipboardUntouched() {
-        var cleared = 0
-        let why = ClipboardSteps.put(prepare: { () -> String? in nil }, replace: { _ in cleared += 1; return true },
-                                     putBack: { cleared += 1; return (true, 0) }, changeCount: { 0 })
-        XCTAssertEqual(why, "clipboard")
-        XCTAssertEqual(cleared, 0)
+    final class Board {
+        var count = 10
+        var holds = ["Ray's text"]
+        var clears = 0
+        var otherAppAfterClear: Int?   // after this clear, another app copies "other app"
+        var failWrites = 0             // the next writes that fail
+        var generation = 10
+        func clear() -> Int {
+            clears += 1
+            holds = []
+            count += 1
+            generation = count
+            if clears == otherAppAfterClear { holds = ["other app"]; count += 1 }
+            return generation
+        }
+        func write(_ x: [String]) -> Bool {
+            guard count == generation, failWrites == 0 else { failWrites = max(0, failWrites - 1); return false }
+            holds = x
+            count += 1
+            return true
+        }
     }
 
-    /// The write fails and so does the first put-back: tried again while the clipboard is as that try left it, and a
-    /// second failure is said ("clipboard-lost"), not hidden.
-    func testAFailedPutBackIsRetriedWhileOursAndThenSaid() {
-        var count = 10
-        var tries = 0
-        let lost = ClipboardSteps.put(prepare: { "text" }, replace: { _ in count += 1; return false },
-                                      putBack: { tries += 1; count += 1; return (false, count) }, changeCount: { count })
-        XCTAssertEqual(lost, "clipboard-lost")
-        XCTAssertEqual(tries, 2)
-        tries = 0
-        let back = ClipboardSteps.put(prepare: { "text" }, replace: { _ in false },
-                                      putBack: { tries += 1; return (tries == 2, count) }, changeCount: { count })
-        XCTAssertEqual(back, "clipboard", "back on the second try")
+    private func put(_ b: Board, backup: Bool = true) -> String? {
+        let saved = b.holds
+        return ClipboardSteps.put(prepare: { ["pasted"] }, makeBackup: { backup ? saved : nil }, clear: b.clear,
+                                  write: b.write, writeBack: b.write, changeCount: { b.count })
     }
 
-    /// Someone copied something between the failed put-back and the retry: theirs stays.
-    func testNoRetryOnceSomethingElseWroteToTheClipboard() {
-        var count = 10
-        var tries = 0
-        let ok = ClipboardSteps.restore(putBack: { tries += 1; count += 1; let c = count; count += 1; return (false, c) },
-                                        changeCount: { count })
-        XCTAssertFalse(ok)
-        XCTAssertEqual(tries, 1)
+    func testABackupThatCannotBeMadeLeavesTheClipboardUntouched() {
+        let b = Board()
+        XCTAssertEqual(put(b, backup: false), "clipboard")
+        XCTAssertEqual(b.clears, 0)
+        XCTAssertEqual(b.holds, ["Ray's text"])
+    }
+
+    func testAFailedWritePutsTheBackupBack() {
+        let b = Board()
+        b.failWrites = 1
+        XCTAssertEqual(put(b), "clipboard")
+        XCTAssertEqual(b.holds, ["Ray's text"])
+    }
+
+    /// Fails before the fix: after a failed put-back, the old steps read the change count — by then the other app's —
+    /// took it as theirs to retry, and cleared what the other app had just copied.
+    func testAnotherAppCopyingDuringThePutBackKeepsItsContent() {
+        let b = Board()
+        b.failWrites = 2            // the item, then the first put-back
+        b.otherAppAfterClear = 2    // right after the put-back's clear
+        XCTAssertEqual(put(b), "clipboard-lost", "the old text is not back, and that is said")
+        XCTAssertEqual(b.holds, ["other app"], "what the other app copied stays")
+        XCTAssertEqual(b.clears, 2, "no clear after the clipboard was someone else's")
+    }
+
+    func testTheDelayedRestoreStopsWhenTheBackupCannotBeBuiltOrTheClipboardIsTheirs() {
+        let b = Board()
+        let ours = b.clear()
+        XCTAssertTrue(b.write(["pasted"]))
+        let after = b.count
+        XCTAssertEqual(ClipboardSteps.restore(makeBackup: { () -> [String]? in nil }, ours: after, clear: b.clear,
+                                              writeBack: b.write, changeCount: { b.count }), .failed)
+        XCTAssertEqual(b.holds, ["pasted"], "not emptied when there is nothing whole to put back")
+        b.holds = ["copied later"]; b.count += 1
+        XCTAssertEqual(ClipboardSteps.restore(makeBackup: { ["Ray's text"] }, ours: after, clear: b.clear,
+                                              writeBack: b.write, changeCount: { b.count }), .theirs)
+        XCTAssertEqual(b.holds, ["copied later"])
+        _ = ours
+    }
+
+    /// The phone hears of a put-back that failed after its ack went.
+    func testANoticeGoesToThePhoneAtTheNextPing() {
+        var sent: [[String: Any]] = []
+        let injector = RecordingInjector()
+        let pairing = PairingManager(storeURL: nil)
+        let s = ControlSession(peerIP: "127.0.0.1", injector: injector, pairing: pairing, dedup: DedupStore(),
+                               send: { sent.append(try! JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any]) },
+                               close: { _, _ in })
+        s.start()
+        s.handleAndWait(#"{"t":"auth","code":"\#(pairing.code)","sid":"p"}"#)
+        injector.notice = "clipboard_lost"
+        s.handleAndWait(#"{"t":"ping","ts":1}"#)
+        s.pushStatusIfChanged()
+        XCTAssertTrue(sent.contains { $0["t"] as? String == "notice" && $0["k"] as? String == "clipboard_lost" })
+        XCTAssertNil(injector.takeNotice())
     }
 }

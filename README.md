@@ -19,7 +19,7 @@
 This is for people who work from the sofa in Vision Pro with Mac Virtual Display. Rest the phone on your chest or lap and type with the **phone's normal keyboard** (Zhuyin, Pinyin, English, and the keyboard's dictation all work). The text shows up on the Mac. The other half of the phone is a trackpad: with one hand you can move the pointer, click, right-click, scroll, drag, and switch desktops with three fingers.
 
 - **Mac side**: a menu-bar app, `SofaPad.app` (Swift; one dependency, [Sparkle](https://sparkle-project.org), for updates: see [Updates](#updates-45)).
-- **Phone side**: a web page, so there's no app to install. Open it in Safari, or add it to the Home Screen.
+- **Phone side**: a web page, so there's no app to install. Open it in Safari, or add it to the Home Screen. The 5.0 page needs Safari 14.1 or later (iOS / iPadOS 14.5): a scan of its code checks that nothing newer is used (`web/test/compat.test.mjs`); it has been tried on iOS 27 only.
 - Home Wi-Fi only, nothing goes through a cloud, and you have to pair before you can control anything.
 - Before 4.0 this was called **Phone KeyMouse**. The older Python version (v0.2) is in [`legacy/v0.2-python/`](legacy/v0.2-python/). For the differences between the two, see [`docs/COMPARISON.md`](docs/COMPARISON.md).
 

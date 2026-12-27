@@ -19,7 +19,7 @@
 給戴 Vision Pro、在沙發上用 Mac Virtual Display 工作的人：手機放在胸口或腿上，用**手機平常的鍵盤**（注音、拼音、英文、鍵盤的聽寫都可以）打字，字直接出現在 Mac 上；手機另一半是觸控板，一隻手就能移動游標、點擊、右鍵、捲動、拖曳、三指切桌面。
 
 - **Mac 端**：選單列小程式 `SofaPad.app`（Swift；只用一個第三方套件 [Sparkle](https://sparkle-project.org)，負責更新，見[「更新」](#更新45)）。
-- **手機端**：網頁，不用裝 App。Safari 打開就能用，也可以「加入主畫面」。
+- **手機端**：網頁，不用裝 App。Safari 打開就能用，也可以「加入主畫面」。5.0 的網頁需要 Safari 14.1 以上（iOS／iPadOS 14.5 以上）：程式碼掃描確認沒有用到更新的語法和功能（`web/test/compat.test.mjs`）；實際只在 iOS 27 上試過。
 - 只走家裡的 Wi-Fi，不經過任何雲端；要先配對才能控制。
 - 4.0 以前叫 **Phone KeyMouse**；更早的 Python 版（v0.2）在 [`legacy/v0.2-python/`](legacy/v0.2-python/)，兩版的差異見 [`docs/COMPARISON.md`](docs/COMPARISON.md)。
 

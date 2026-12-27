@@ -361,6 +361,10 @@ function onEvent(m) {
     case 'drained':
       live.kick();   // the Mac caught up: what was typed meanwhile goes now, as one piece
       break;
+    case 'notice':
+      // review 4: the Mac could not put its clipboard back after a paste (said after the ack had gone)
+      if (m.k === 'clipboard_lost') note(() => t('note.mac.clipboardLost'), 9000);
+      break;
     case 'undelivered': {
       // Sent just before the connection dropped and not typed on the Mac. Never sent again (D-30): another window
       // may be in front by now. Said here; in 整段 an empty box gets the text back so 送出 can send it on purpose.
@@ -386,6 +390,7 @@ function onEvent(m) {
         updateLayout();   // the draft is back: its row (送出) shows with the keyboard down
         note(say('note.undelivered.back'), 9000);
       } else {
+        if (text && settings.mode !== 'live') keepDraft(text);   // review 4: kept whole for「取回草稿」
         note(say('note.undelivered'), 9000);
       }
       break;
@@ -773,10 +778,14 @@ function sendQuickText(it) {
  * "Sent" once every step was acked. An ack says the Mac sent the text on (typed or pasted it), not that the window in
  * front took it.
  */
+/** The last text shortcut the Mac did not answer for (review 4): the ones dropped after it say so. */
+let lastUnsure = null;
 async function runQuickText(it, tapped) {
   const label = view(it).label;
   if (link.outSeq !== tapped.seq || link.session !== tapped.session) {
-    note(() => t('note.quick.dropped', { label }), 6000);   // tapped before something else was sent: not now
+    // tapped before something else was sent, or before a text whose fate is unknown (no ack): not now
+    const unsure = lastUnsure && Date.now() - lastUnsure.at < link.ackTimeoutMs + 5000 ? lastUnsure.label : null;
+    note(() => (unsure ? t('note.quick.droppedUnsure', { label, before: unsure }) : t('note.quick.dropped', { label })), 8000);
     return;
   }
   if (problem(it, { lone: true })) { note(() => t('note.quick.bad', { label, why: problem(it, { lone: true }) }), 6000); return; }
@@ -797,7 +806,7 @@ async function runQuickText(it, tapped) {
     if (!r.ok) {
       // the first step not sent: the page already said "not sent" / "refused"; the ⏎ left out is said here
       // ('inject' / 'permission': the Mac's own words already say no ⏎ followed)
-      if (r.err === 'timeout') note(() => t('note.quick.timeout', { label }), 8000);
+      if (r.err === 'timeout') { lastUnsure = { label, at: Date.now() }; note(() => t('note.quick.timeout', { label }), 8000); }
       else if (i < msgs.length - 1 && !['notsent', 'inject', 'permission'].includes(r.err)) note(() => t('note.quick.noEnter', { label }), 6000);
       return;
     }
@@ -1415,8 +1424,15 @@ function sendBuffered() {
     if (text) note(() => t('note.bufferOffline'), 5000);
     return;
   }
+  // Review 4: while the last text waits for the Mac, 送出 waits too — an empty box would send ⏎ alone (the Mac's old
+  // draft with it, even if that text is refused), and a second text would race the first one's ⏎
+  if (batchWaiting) {
+    note(() => t('note.batch.wait'), 4000);
+    return;
+  }
+  const enter = settings.enterAfter;   // what Ray asked for when sending, whatever the setting is when the ack comes
   if (!text) {
-    if (settings.enterAfter) link.sendReliable({ t: 'key', k: 'enter', mods: [], at: Date.now() });
+    if (enter) link.sendReliable({ t: 'key', k: 'enter', mods: [], at: Date.now() });
     haptic();
     return;
   }
@@ -1425,34 +1441,70 @@ function sendBuffered() {
   const session = link.session;
   const pending = link.sendAcked({ t: 'text', s: text, at: Date.now() });
   const seq = link.outSeq;
+  batchWaiting = true;
   clearSent(text);
   haptic();
   pending.then((r) => {
+    batchWaiting = false;
     if (!r.ok) {
       batchDraftBack(text, r.err);
       return;
     }
-    if (!settings.enterAfter) return;
+    if (!enter) return;
     if (link.session !== session || link.state !== 'ready') return;
     if (link.outSeq !== seq) { note(() => t('note.batch.enterCancelled'), 6000); return; }
     link.sendReliable({ t: 'key', k: 'enter', mods: [], at: Date.now() }, { chain: true });
   });
 }
+let batchWaiting = false;
 
-/** A Batch text that did not go out: back in the box if it is empty (else said), so 送出 can send it on purpose. */
+/**
+ * A Batch text that did not go out (refused) or may not have (no answer: 'timeout'): back in the box if it is empty
+ * in Batch mode; else kept whole (review 4), and「取回草稿」puts it back later — never lost to a short note.
+ */
 function batchDraftBack(text, err) {
   if (err === 'closed') return;   // the reconnect says it, and puts it back ('undelivered')
+  const unsure = err === 'timeout';
   if (settings.mode !== 'live' && !input.value) {
-    input.value = text;
-    lastSeen = text;
-    guard.forget();
-    autosize();
-    updateLayout();
-    note(() => t(err === 'timeout' ? 'note.batch.timeoutBack' : 'note.batch.back'), 8000);
+    putDraft(text);
+    note(() => t(unsure ? 'note.batch.timeoutBack' : 'note.batch.back'), 8000);
   } else {
-    note(() => t('note.batch.notBack', { text: text.length > 24 ? text.slice(0, 24) + '…' : text }), 9000);
+    keepDraft(text);
+    note(() => t(unsure ? 'note.batch.keptUnsure' : 'note.batch.kept'), 9000);
   }
 }
+
+function putDraft(text) {
+  input.value = text;
+  lastSeen = text;
+  guard.forget();
+  autosize();
+  updateLayout();
+}
+
+// Drafts kept whole (review 4): a refused / unanswered Batch text, or one the reconnect reports, while the box already
+// had new text. Kept for this tab (a reload after the Mac updates included); 「取回草稿」 shows in Batch mode.
+const draftBackBtn = $('draftBack');
+const keptDrafts = (() => { try { const a = JSON.parse(sessionStorage.getItem('pkm.keptDrafts') || '[]'); return Array.isArray(a) ? a.filter((x) => typeof x === 'string') : []; } catch { return []; } })();
+function saveKept() { try { sessionStorage.setItem('pkm.keptDrafts', JSON.stringify(keptDrafts)); } catch { /* private mode: this page only */ } }
+function keepDraft(text) {
+  keptDrafts.push(text);
+  saveKept();
+  renderDraftBack();
+}
+function renderDraftBack() {
+  draftBackBtn.hidden = !keptDrafts.length || settings.mode === 'live';
+  draftBackBtn.textContent = t('draft.back', { n: keptDrafts.length });
+}
+// the oldest first, in front of what is in the box (it was written first); nothing is sent
+tap(draftBackBtn, () => {
+  if (settings.mode === 'live' || !keptDrafts.length) return;
+  const text = keptDrafts.shift();
+  saveKept();
+  putDraft(text + input.value);
+  renderDraftBack();
+  note(() => t('note.draft.back'), 4000);
+});
 // The 送出 button also closes the keyboard first: that ends iOS dictation, so it cannot put the text back (I-24).
 // While the input method is composing, the characters picked are only in the box once it has committed them: wait for
 // that (SOFA-6). Before, the button sent the marked Zhuyin (ㄋㄧˇ) and lost the character.
@@ -1565,6 +1617,7 @@ stripButton(modeBtn, { onTap: () => {
   saveSettings();
   live.reset();
   applyTypingSettings();
+  renderDraftBack();
 } });
 
 // ---------- settings sheet ----------
@@ -1575,6 +1628,7 @@ const toggles = ['reverse', 'lefty', 'longPress', 'threeFinger', 'pinch', 'navFl
 function applyAll() {
   applyGestureSettings();
   applyTypingSettings();
+  renderDraftBack();
   appEl.classList.toggle('lefty', !!settings.lefty);
 }
 
@@ -1626,6 +1680,7 @@ function relabel() {
   translate(document);
   renderHost();
   renderBanner();
+  renderDraftBack();
   renderVersionLine();
   renderMacStatus();
   renderLock();
@@ -1649,6 +1704,7 @@ window.addEventListener('languagechange', () => { if (prefs.lang() === 'auto') {
 // ---------- lifecycle ----------
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    link.touch();   // review 4: Ray left the page (and the Mac lets go of the buttons): no ⏎ still waiting follows
     link.send({ t: 'release_all' });
     releaseLocalState();
   } else {

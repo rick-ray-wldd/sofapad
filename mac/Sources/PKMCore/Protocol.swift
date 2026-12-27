@@ -150,12 +150,16 @@ public protocol InputInjector: AnyObject {
     /// was held back, a clipboard that could not be written), and clears it. nil = it went out — which does not mean
     /// the window in front took it (an app may ignore a paste); the Mac cannot know that.
     func takeFailure() -> String?
+    /// Review 4: something the phone should be told that happened after its ack went (`clipboard_lost`: the clipboard
+    /// could not be put back after a paste), and clears it.
+    func takeNotice() -> String?
 }
 
 public extension InputInjector {
     var disabledSystemShortcuts: [String] { [] }
     var spaceCount: Int? { nil }
     func takeFailure() -> String? { nil }
+    func takeNotice() -> String? { nil }
 }
 
 public final class RecordingInjector: InputInjector {
@@ -203,4 +207,6 @@ public final class RecordingInjector: InputInjector {
     private func failNow() { if let f = failure { failed = f; failure = nil } }
     public func releaseAll() { record(.releaseAll) }
     public func takeFailure() -> String? { defer { failed = nil }; return failed }
+    public var notice: String?
+    public func takeNotice() -> String? { defer { notice = nil }; return notice }
 }

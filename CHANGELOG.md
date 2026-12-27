@@ -69,11 +69,24 @@ entry checks room. An export keeps each built-in's `preset` and only Ray's own n
 停止 next to Ray's own Esc named "Stop" goes out in English and replaces back as two buttons. Import shows every
 entry's reason, not the first three.
 
+**Fourth review**: while a Batch text waits for its ack, 送出 waits too (an empty box no longer sends ⏎ alone), and
+the automatic Enter is what was asked when sending. A text acked by nobody in 15 s (`timeout`) also cancels the
+shortcuts tapped before its fate was known (it may have been typed: "aaa" then "bbb" ⏎ would send "aaabbb"). A
+refused or unanswered Batch text while the box has new text is kept whole (this tab, sessionStorage) behind "↩︎
+取回草稿", which puts it back in front of the box; refused and unanswered are said apart. Leaving the page
+(`release_all`) cancels an Enter still waiting, like letting go of drag lock. The page has no lookbehind or
+`Object.hasOwn` any more: it needs Safari 14.1 (iOS 14.5), checked by `web/test/compat.test.mjs` (a scan, not a run).
+The Mac's paste builds and checks the whole backup before every clear, treats the change count after its own clear as
+its generation and writes nothing once another app has written, and tells the phone (`notice` `clipboard_lost`, at
+its next ping) when the clipboard could not be put back after ⌘V.
+
 **The Mac app** (the only change there): when it knows a `text` or `key` did not go out — no Accessibility
 permission, an event it could not make or that the end-to-end guard held back, a clipboard it could not write — the
 ack is `ok: false` with `err: "permission"` or `err: "inject"` (and `why`), so no Enter follows. Third review: every
-refusal (late, locked, too long, unknown key, permission, inject) is kept per id — the same id again gets the same
-answer, not `ok`, and the id joins `skipped`, so a phone that lost the ack hears of it when it logs in again. A paste
+refusal (late, locked, too long, unknown key, permission, inject) is kept with its id, for the latest 200 ids of a
+page (and the latest 32 pages): the same id again gets the same answer, not `ok`, and the id joins `skipped`; a phone
+that logs in again is told the latest 50 of them. Older refusals are not known any more (an old id sent again counts
+as handled). A paste
 makes and checks its clipboard item before clearing the clipboard; a failed write puts the old clipboard back, tries
 again only while nothing else wrote to it, and says `clipboard-lost` (and logs it) when it could not. An ok ack still says only that the Mac sent the text on: it cannot see
 whether the window in front took it. A text shortcut is one acked `text` message, Enter one acked `key`, as before.

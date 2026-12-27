@@ -589,7 +589,13 @@ try {
     const got = steps(await sent(page, wsMode));
     check('O Mac 沒有回應「甲」→ 等候逾時，不按 Enter', got[0] === 'text aaa' && got[1] !== 'key enter', JSON.stringify(got));
     check('O 畫面說明 Mac 沒有回應、沒有按 Enter', /沒有回應/.test(await page.textContent('#banner')), await page.textContent('#banner'));
-    check('O 佇列沒有卡住：後面的「乙」照常送出（文字＋Enter）', got.includes('text bbb') && got[got.length - 1] === 'key enter', JSON.stringify(got));
+    // review 4: 甲 may have been typed — 乙, tapped before that was known, is not sent (it could make "aaabbb" ⏎)
+    check('O 在那之前點的「乙」不送（「甲」可能已經打進去了）', !got.includes('text bbb'), JSON.stringify(got));
+    wsMode.fn = null;
+    await tapQuick(page, '乙');
+    await sleep(800);
+    const again = steps(await sent(page, wsMode));
+    check('O 佇列沒有卡住：之後再點「乙」照常送出（文字＋Enter）', JSON.stringify(again) === JSON.stringify(['text bbb', 'key enter']), JSON.stringify(again));
     check('O 沒有頁面錯誤', !errors.length, errors.join(' | '));
     await ctx.close();
   }
@@ -623,6 +629,140 @@ try {
     const msg = await page.textContent('#ioMsg');
     check('Q 六個項目都不能用 → 六個原因都列出來（不是只有前三個）', [1, 2, 3, 4, 5, 6].every((i) => msg.includes(`第 ${i} 個`)) && !/ …$/.test(msg.trim()), msg);
     check('Q 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ================= review 4 =================
+  // ---------------- R. Batch: while the text waits, 送出 waits too; the Enter is what was asked when sending -------
+  if (want('R')) {
+    let { ctx, page, errors, wsMode } = await phone({ route: true, stored: { settings: JSON.stringify({ mode: 'buffer', enterAfter: true }) } });
+    const order = [];
+    const slow = (ms, ok = true) => (dir, m, api) => {
+      if (dir === 'up' && (m.t === 'text' || m.t === 'key')) order.push(`${m.t} ${m.s || m.k}`);
+      if (dir === 'up' && m.t === 'text') { setTimeout(() => { order.push('ack'); api.toPage({ t: 'ack', id: m.id, ok, ...(ok ? { via: 'paste' } : { err: 'inject', why: 'clipboard' }) }); }, ms); return 'handled'; }
+      return null;
+    };
+    const enterKey = () => page.evaluate(() => document.getElementById('input').dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertLineBreak' })));
+    const openKb = async () => { await page.evaluate(() => window.__setKeyboard(0)); await sleep(150); await page.tap('#btnKeyboard'); await page.evaluate(() => window.__setKeyboard(330)); await sleep(200); };
+    await openKb();
+    await page.evaluate(() => window.__type('草稿甲'));
+    wsMode.fn = slow(800, false);   // refused, slowly
+    await page.tap('#sendBtn');
+    await sleep(150);
+    await openKb();
+    await enterKey();               // keyboard 送出 on the now empty box, while 草稿甲 waits
+    await sleep(100);
+    const said = await page.textContent('#banner');
+    await sleep(1200);
+    check('R 等待文字結果時，空框再按送出 → 不會單獨送 Enter（文字被拒，Mac 的舊草稿不會被送出）', JSON.stringify(order) === JSON.stringify(['text 草稿甲', 'ack']), JSON.stringify(order));
+    check('R 畫面說明上一段還在等 Mac', /還在等 Mac/.test(said), said);
+    check('R 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+    // sent with "Enter after sending" off, turned on while the text waits: no Enter for that text
+    ({ ctx, page, errors, wsMode } = await phone({ route: true, stored: { settings: JSON.stringify({ mode: 'buffer', enterAfter: false }) } }));
+    order.length = 0;
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    await page.evaluate(() => window.__type('草稿乙'));
+    wsMode.fn = slow(1500);
+    await page.tap('#sendBtn');
+    await sleep(150);
+    await page.evaluate(() => window.__setKeyboard(0));
+    await sleep(200);
+    await page.tap('#settingsBtn');
+    await page.click('#enterAfter');
+    await sleep(2000);
+    check('R 送出時沒開自動 Enter、等待中才打開 → 這一段不追加 Enter', JSON.stringify(order) === JSON.stringify(['text 草稿乙', 'ack']), JSON.stringify(order));
+    check('R 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- S. 甲 typed on the Mac, only its ack lost: 乙 (queued) does not follow ----------------
+  if (want('S')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { quick: twoTexts, 'dev.ackms': '1500' } });
+    let aaa = null;
+    wsMode.fn = (dir, m) => {
+      if (dir === 'up' && m.t === 'text' && m.s === 'aaa') aaa = m.id;
+      if (dir === 'down' && m.t === 'ack' && m.id === aaa) return 'handled';   // the Mac typed it; the ack is lost
+      return null;
+    };
+    await sent(page, wsMode);
+    const logBefore = macLog().length;
+    await tapQuick(page, '甲');
+    await sleep(100);
+    await tapQuick(page, '乙');
+    await sleep(3500);
+    const log = macLog().slice(logBefore).filter((l) => /^(type|key) /.test(l)).map((l) => l.replace(/ mods.*/, ''));
+    check('S Mac 打了「aaa」（文字到了，只是 ACK 丟了）', log.includes('type "aaa"'), JSON.stringify(log));
+    check('S 沒有按 Enter、也沒有接著打「bbb」（不會變成 aaabbb 再按 Enter）', !log.includes('key 36') && !log.includes('type "bbb"'), JSON.stringify(log));
+    check('S 畫面說明「乙」沒有送出，因為不確定「甲」有沒有打進去', /乙.*沒有送出.*不確定/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    check('S 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- T. a refused Batch text while a new draft is in the box: kept whole, and put back on demand -------
+  if (want('T')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { settings: JSON.stringify({ mode: 'buffer' }), 'dev.ackms': '1500' } });
+    const long = '第一段很長的草稿，超過二十四個字的內容，一定要完整取回才行喔，一個字都不能少！';
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    await page.evaluate((s) => window.__type(s), long);
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && m.s === long) { setTimeout(() => api.toPage({ t: 'ack', id: m.id, ok: false, err: 'inject', why: 'clipboard' }), 600); return 'handled'; }
+      if (dir === 'up' && m.t === 'text' && m.s === '第二段') return 'handled';   // never answered
+      return null;
+    };
+    await page.tap('#sendBtn');
+    await sleep(100);
+    await page.evaluate(() => window.__setKeyboard(0));
+    await sleep(150);
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(150);
+    await page.evaluate(() => window.__type('新的'));
+    await sleep(1000);
+    check('T 被拒時框裡已有新草稿 → 新草稿不動，出現「取回草稿」', (await page.inputValue('#input')) === '新的' && (await page.isVisible('#draftBack')), await page.inputValue('#input'));
+    check('T 畫面說明沒送到、草稿存起來了', /沒有送到.*存起來/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    if (await page.isVisible('#draftBack').catch(() => false)) await page.tap('#draftBack');   // (no such button before)
+    await sleep(200);
+    check('T 按「取回草稿」→ 完整草稿（不只前 24 字）放回框的最前面，沒有送出', (await page.inputValue('#input')) === long + '新的' && !(await page.isVisible('#draftBack')), await page.inputValue('#input'));
+    // no answer at all (timeout): kept too, and said as unsure, not as refused
+    await page.evaluate(() => { const e = document.getElementById('input'); e.value = ''; e.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); });
+    await page.evaluate(() => window.__type('第二段'));
+    await page.tap('#sendBtn');
+    await sleep(100);
+    await page.evaluate(() => window.__setKeyboard(0));
+    await sleep(150);
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(150);
+    await page.evaluate(() => window.__type('又一段'));
+    await sleep(2200);
+    check('T Mac 沒有回應（逾時）→ 也存起來，並說「不確定有沒有打進去」（和被拒分開說）', (await page.isVisible('#draftBack')) && /不確定/.test(await page.textContent('#banner')), await page.textContent('#banner'));
+    check('T 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- U. drag lock on, the page goes to the background while a text waits: no Enter ----------------
+  if (want('U')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { quick: twoTexts } });
+    await page.tap('#btnLock');
+    await sleep(200);
+    slowTextAcks(wsMode, 600);
+    await sent(page, wsMode);
+    await tapQuick(page, '甲');
+    await sleep(150);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await sleep(1200);
+    const got = (await sent(page, wsMode)).filter((x) => ['text', 'key', 'release_all'].includes(x.t)).map((x) => (x.t === 'text' ? `text ${x.s}` : x.t === 'key' ? `key ${x.k}` : x.t));
+    check('U 鎖定拖曳時切到背景（Mac 放開所有按鈕）→ 等候中的「甲」不按 Enter', got.includes('text aaa') && got.includes('release_all') && !got.includes('key enter'), JSON.stringify(got));
+    check('U 沒有頁面錯誤', !errors.length, errors.join(' | '));
     await ctx.close();
   }
 } finally {

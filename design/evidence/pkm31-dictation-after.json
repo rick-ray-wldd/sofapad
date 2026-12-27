@@ -6,7 +6,7 @@
    {
     "t": "text",
     "s": "然後現在需要按步驟，先按鍵盤打開來，",
-    "at": 2287
+    "at": 2278
    }
   ],
   "mac": "然後現在需要按步驟，先按鍵盤打開來，",
@@ -16,19 +16,19 @@
  "longBoxAfter2600ms": 230,
  "inputLogSample": [
   "     0 input insertText data=\"然後\" len=2 …\"然後\"",
-  "   324 input deleteContentBackward len=0 …\"\"",
-  "   324 input insertText data=\"然後現在需要按\" len=7 …\"然後現在需要按\"",
-  "   653 input deleteContentBackward len=6 …\"然後現在需要\"",
-  "   653 input insertText data=\"按步驟，\" len=10 …\"然後現在需要按步驟，\"",
-  "   980 input deleteContentBackward len=7 …\"然後現在需要按\"",
+  "   321 input deleteContentBackward len=0 …\"\"",
+  "   321 input insertText data=\"然後現在需要按\" len=7 …\"然後現在需要按\"",
+  "   649 input deleteContentBackward len=6 …\"然後現在需要\"",
+  "   649 input insertText data=\"按步驟，\" len=10 …\"然後現在需要按步驟，\"",
+  "   981 input deleteContentBackward len=7 …\"然後現在需要按\"",
   "   981 input insertText data=\"步驟，先按鍵盤\" len=14 …\"然後現在需要按步驟，先按鍵盤\"",
-  "  1252 input deleteContentBackward len=12 …\"然後現在需要按步驟，先按\"",
-  "  1252 input insertText data=\"鍵盤\" len=14 …\"然後現在需要按步驟，先按鍵盤\"",
-  "  1562 input deleteContentBackward len=12 …\"然後現在需要按步驟，先按\"",
-  "  1562 input insertText data=\"鍵盤打開來，\" len=18 …\"現在需要按步驟，先按鍵盤打開來，\"",
-  "  2273 send ⌫0+\"然後現在需要按步驟，先按鍵盤打開來，\"",
-  "  3279 input insertText data=\"x\" len=19 …\"在需要按步驟，先按鍵盤打開來，x\"",
-  "  3280 send ⌫0+\"x\""
+  "  1249 input deleteContentBackward len=12 …\"然後現在需要按步驟，先按\"",
+  "  1250 input insertText data=\"鍵盤\" len=14 …\"然後現在需要按步驟，先按鍵盤\"",
+  "  1558 input deleteContentBackward len=12 …\"然後現在需要按步驟，先按\"",
+  "  1558 input insertText data=\"鍵盤打開來，\" len=18 …\"現在需要按步驟，先按鍵盤打開來，\"",
+  "  2266 send ⌫0+\"然後現在需要按步驟，先按鍵盤打開來，\"",
+  "  3283 input insertText data=\"x\" len=19 …\"在需要按步驟，先按鍵盤打開來，x\"",
+  "  3285 send ⌫0+\"x\""
  ],
  "results": [
   {
@@ -39,7 +39,7 @@
   {
    "name": "現在：改寫在停頓前就合併，沒有送任何 ⌫",
    "ok": true,
-   "detail": "[{\"t\":\"text\",\"s\":\"然後現在需要按步驟，先按鍵盤打開來，\",\"at\":2287}]"
+   "detail": "[{\"t\":\"text\",\"s\":\"然後現在需要按步驟，先按鍵盤打開來，\",\"at\":2278}]"
   },
   {
    "name": "現在：就算 ⌫ 會掉，Mac 上也是正確的句子",
@@ -64,7 +64,7 @@
   {
    "name": "⚙︎ 輸入紀錄：看得到 input／send 紀錄",
    "ok": true,
-   "detail": "     0 input insertText data=\"然後\" len=2 …\"然後\"\n   324 input deleteContentBackward len=0 …\"\"\n   324 input insertText data=\"然後現在需要按\" len=7 …\"然後現在需要按\"\n   653 input deleteContentBackward len=6 …\"然後現在需要\"\n   653 input insertText data=\"按步驟，\" len=10 …\"然後現在需要按步驟，\"\n   980 input deleteContentBackward len=7 …\"然後"
+   "detail": "     0 input insertText data=\"然後\" len=2 …\"然後\"\n   321 input deleteContentBackward len=0 …\"\"\n   321 input insertText data=\"然後現在需要按\" len=7 …\"然後現在需要按\"\n   649 input deleteContentBackward len=6 …\"然後現在需要\"\n   649 input insertText data=\"按步驟，\" len=10 …\"然後現在需要按步驟，\"\n   981 input deleteContentBackward len=7 …\"然後"
   }
  ]
 }
