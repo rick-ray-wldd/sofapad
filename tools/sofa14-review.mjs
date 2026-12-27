@@ -942,6 +942,37 @@ try {
     check('Z 沒有頁面錯誤', !errors.length, errors.join(' | '));
     await ctx.close();
   }
+
+  // ================= review 7 =================
+  // ---------------- a. Batch B, then 即時, C typed while B waits; B comes back `late`: B kept, C still goes ----------
+  if (want('a')) {
+    const { ctx, page, errors, wsMode } = await batchPhone();
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && m.s === '整段B') {
+        setTimeout(() => api.toPage({ t: 'ack', id: m.id, ok: false, err: 'late', late: 4000 }), 1200);
+        return 'handled';
+      }
+      return null;
+    };
+    await openKbOn(page);
+    await page.evaluate(() => window.__type('整段B'));
+    await page.tap('#sendBtn');
+    await sleep(100);
+    await page.focus('#input');
+    await page.tap('#modeBtn');                // 即時
+    await sleep(100);
+    const live = await page.evaluate(() => JSON.parse(localStorage.getItem('pkm.settings') || localStorage.getItem('settings') || '{}').mode);
+    const upBefore = wsMode.up.length;
+    await page.evaluate(() => window.__type('C'));
+    await sleep(2500);                         // B's late ack at 1.2 s; then C goes
+    const up = wsMode.up.slice(upBefore).filter((m) => m.t === 'text').map((m) => m.s);
+    const kept = await page.evaluate(() => sessionStorage.getItem('pkm.keptDrafts'));
+    const box = await page.inputValue('#input');
+    check('a 整段 B 送出後切即時、打 C；B 收到 late → C 照樣送到 Mac，框裡的 C 沒被清掉', up.includes('C') && box.includes('C'), JSON.stringify({ live, up, box }));
+    check('a B 整份存起來（回到整段模式可以取回）', /整段B/.test(kept || ''), JSON.stringify({ kept, banner: await page.textContent('#banner') }));
+    check('a 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   await server.stop();

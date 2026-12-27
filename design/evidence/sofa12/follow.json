@@ -1,12 +1,12 @@
 {
-  "when": "2026-12-27T14:50:22.560Z",
+  "when": "2026-12-27T15:12:00.606Z",
   "passed": 31,
   "total": 31,
   "results": [
     {
       "name": "same version: connected, no reload",
       "ok": true,
-      "detail": "{\"navs\":[\"http://127.0.0.1:38447/\"],\"link\":\"ready\"}"
+      "detail": "{\"navs\":[\"http://127.0.0.1:33554/\"],\"link\":\"ready\"}"
     },
     {
       "name": "same version: ⚙︎ shows the page and the Mac at 5.0.0",
@@ -26,12 +26,12 @@
     {
       "name": "Mac updated: the page reloaded by itself, once",
       "ok": true,
-      "detail": "[\"http://127.0.0.1:38447/\",\"http://127.0.0.1:38447/?follow=1%7E5.0.1%2Bdev\"]"
+      "detail": "[\"http://127.0.0.1:33554/\",\"http://127.0.0.1:33554/?follow=1%7E5.0.1%2Bdev\"]"
     },
     {
       "name": "the reload went to the address with the mark, and the mark came off",
       "ok": true,
-      "detail": "{\"navs\":[\"http://127.0.0.1:38447/\",\"http://127.0.0.1:38447/?follow=1%7E5.0.1%2Bdev\"],\"search\":\"\"}"
+      "detail": "{\"navs\":[\"http://127.0.0.1:33554/\",\"http://127.0.0.1:33554/?follow=1%7E5.0.1%2Bdev\"],\"search\":\"\"}"
     },
     {
       "name": "after the reload: connected again (same pairing), no pairing sheet",
@@ -76,12 +76,12 @@
     {
       "name": "a page that stays old: exactly two reloads, then it stops",
       "ok": true,
-      "detail": "[\"http://127.0.0.1:38447/?follow=1%7E5.0.2%2Bdev\",\"http://127.0.0.1:38447/?follow=2%7E5.0.2%2Bdev\"]"
+      "detail": "[\"http://127.0.0.1:33554/?follow=1%7E5.0.2%2Bdev\",\"http://127.0.0.1:33554/?follow=2%7E5.0.2%2Bdev\"]"
     },
     {
       "name": "it says so, plainly, and stays connected (it still works)",
       "ok": true,
-      "detail": "{\"link\":\"ready\",\"host\":\"Mac mini\",\"banner\":\"This page is 5.0.1, SofaPad on the Mac is 5.0.2, and reloading didn’t bring the new page. Close this page and open it again (on the Home Screen: close the app and reopen it).\",\"bad\":true,\"version\":\"Web page 5.0.1 (development) · Mac app 5.0.2 (development)\",\"search\":\"\",\"input\":\"draft kept\",\"mode\":\"Batch\",\"opens\":1,\"sent\":[\"auth\",\"ping\",\"ping\",\"ping\",\"ping\",\"ping\"]}"
+      "detail": "{\"link\":\"ready\",\"host\":\"Mac mini\",\"banner\":\"This page is 5.0.1, SofaPad on the Mac is 5.0.2, and reloading didn’t bring the new page. Close this page and open it again (on the Home Screen: close the app and reopen it).\",\"bad\":true,\"version\":\"Web page 5.0.1 (development) · Mac app 5.0.2 (development)\",\"search\":\"\",\"input\":\"draft kept\",\"mode\":\"Batch\",\"opens\":1,\"sent\":[\"auth\",\"ping\",\"ping\",\"ping\",\"ping\"]}"
     },
     {
       "name": "the same in Chinese",
@@ -101,7 +101,7 @@
     {
       "name": "no login reached the Mac",
       "ok": true,
-      "detail": "  ▀ ███▀▄▄▄▄  ███▀▀▀█▄▀██  \u001b[0m\n\u001b[30;47m  █▀▀▀▀▀█ ▄█▄  █▀█ ▀▄▀█ ▀ ███▄   \u001b[0m\n\u001b[30;47m  █ ███ █ █▀▀█ ▄▀▀▀▄▀▀▀▀█▀█▀▀▄   \u001b[0m\n\u001b[30;47m  █ ▀▀▀ █ ▀▄▄▄▄▀▀▀ ▀▄ ▄█▄▄▄ ▀█   \u001b[0m\n\u001b[30;47m  ▀▀▀▀▀▀▀ ▀      ▀▀  ▀  ▀ ▀      \u001b[0m\n\u001b[30;47m                                 \u001b[0m\n\n在這裡按 Enter：產生新配對碼；輸入 q 再按 Enter：結束。\n\n"
+      "detail": "  ▀▀▄ █▀  ██▀▄▀▄█▀▀▀█  ▄▄  \u001b[0m\n\u001b[30;47m  █▀▀▀▀▀█  █ ▄█▀ ▄▀▀ ▀█ ▀ █▀▄█▀  \u001b[0m\n\u001b[30;47m  █ ███ █ ▀  ▀█▄  ▄▀▀█▀▀██▀█ █▀  \u001b[0m\n\u001b[30;47m  █ ▀▀▀ █ ▀█▄▄ ▀▄▄▄█▀▄█ ▀  ▄ ▄▀  \u001b[0m\n\u001b[30;47m  ▀▀▀▀▀▀▀ ▀ ▀▀ ▀▀  ▀ ▀▀ ▀ ▀ ▀▀▀  \u001b[0m\n\u001b[30;47m                                 \u001b[0m\n\n在這裡按 Enter：產生新配對碼；輸入 q 再按 Enter：結束。\n\n"
     },
     {
       "name": "the message says what to do (English)",
@@ -136,17 +136,17 @@
     {
       "name": "hello carries the protocol version: v 2, vmin 1, next to the app version",
       "ok": true,
-      "detail": "{\"boot\":\"Chg2uSY+WlTDA6yubc/88oGe\",\"build\":\"dev\",\"host\":\"Mac mini\",\"nonce\":\"LG/PDpJq18FmnzZRAAqDoXCs\",\"t\":\"hello\",\"v\":2,\"ver\":\"5.0.1\",\"vmin\":1}"
+      "detail": "{\"boot\":\"9OzeRBvX4pGAMDeS5HQ1fza/\",\"build\":\"dev\",\"host\":\"Mac mini\",\"nonce\":\"QNwKlRh3opV7INBY5DG+hSqH\",\"t\":\"hello\",\"v\":2,\"ver\":\"5.0.1\",\"vmin\":1}"
     },
     {
       "name": "a client speaking version 9: auth_fail \"protocol\" (v 2, vmin 1), then close 4426",
       "ok": true,
-      "detail": "{\"got\":[{\"boot\":\"Chg2uSY+WlTDA6yubc/88oGe\",\"build\":\"dev\",\"host\":\"Mac mini\",\"nonce\":\"LG/PDpJq18FmnzZRAAqDoXCs\",\"t\":\"hello\",\"v\":2,\"ver\":\"5.0.1\",\"vmin\":1},{\"reason\":\"protocol\",\"t\":\"auth_fail\",\"v\":2,\"vmin\":1}],\"code\":4426}"
+      "detail": "{\"got\":[{\"boot\":\"9OzeRBvX4pGAMDeS5HQ1fza/\",\"build\":\"dev\",\"host\":\"Mac mini\",\"nonce\":\"QNwKlRh3opV7INBY5DG+hSqH\",\"t\":\"hello\",\"v\":2,\"ver\":\"5.0.1\",\"vmin\":1},{\"reason\":\"protocol\",\"t\":\"auth_fail\",\"v\":2,\"vmin\":1}],\"code\":4426}"
     },
     {
       "name": "the Mac logs it",
       "ok": true,
-      "detail": "▀▄ █  \u001b[0m\n\u001b[30;47m  █▀▀▀▀▀█ ▀▄▄█▀█▀██ ▀▀█ ▀ ███▄█  \u001b[0m\n\u001b[30;47m  █ ███ █ ▀▀  ▀█▄ ██ ▄███▀█▄▄▀   \u001b[0m\n\u001b[30;47m  █ ▀▀▀ █  ▀█  █ ▄▀█▄ ▄█▀▀▀ ▀██  \u001b[0m\n\u001b[30;47m  ▀▀▀▀▀▀▀ ▀▀▀▀▀▀ ▀▀▀▀ ▀▀▀ ▀▀▀▀   \u001b[0m\n\u001b[30;47m                                 \u001b[0m\n\n在這裡按 Enter：產生新配對碼；輸入 q 再按 Enter：結束。\n\n[22:50:20] authenticated iPhone from 127.0.0.1\n[22:50:20] protocol version 9 from 127.0.0.1 not accepted (this Mac: 1–2)\n"
+      "detail": "▀▄ █  \u001b[0m\n\u001b[30;47m  █▀▀▀▀▀█ ▀▄█▄ █▀██▄▀██ ▀ ███▄█  \u001b[0m\n\u001b[30;47m  █ ███ █ ▀█▀▄▄█▄ █ ▄▄███▀█▄▄▀   \u001b[0m\n\u001b[30;47m  █ ▀▀▀ █   ▄▀▀▄▄   ▀ ▄▀█▀▀ ▀██  \u001b[0m\n\u001b[30;47m  ▀▀▀▀▀▀▀ ▀▀▀▀▀ ▀▀  ▀ ▀   ▀▀▀▀   \u001b[0m\n\u001b[30;47m                                 \u001b[0m\n\n在這裡按 Enter：產生新配對碼；輸入 q 再按 Enter：結束。\n\n[23:11:24] authenticated iPhone from 127.0.0.1\n[23:11:24] protocol version 9 from 127.0.0.1 not accepted (this Mac: 1–2)\n"
     },
     {
       "name": "the real 4.4.0 page (protocol 1, no v) pairs with this Mac",

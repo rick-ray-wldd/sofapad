@@ -1,0 +1,20 @@
+{
+ "web": "review7-before",
+ "pass": 2,
+ "total": 3,
+ "results": [
+  {
+   "name": "a 整段 B 送出後切即時、打 C；B 收到 late → C 照樣送到 Mac，框裡的 C 沒被清掉",
+   "ok": false,
+   "detail": "{\"live\":\"live\",\"up\":[],\"box\":\"\"}"
+  },
+  {
+   "name": "a B 整份存起來（回到整段模式可以取回）",
+   "ok": true
+  },
+  {
+   "name": "a 沒有頁面錯誤",
+   "ok": true
+  }
+ ]
+}

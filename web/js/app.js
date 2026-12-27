@@ -389,7 +389,12 @@ function onEvent(m) {
         why: m.restarted ? t('note.undelivered.restarted') : m.late ? t('note.undelivered.late', { s: (m.late / 1000).toFixed(1) }) : t('note.undelivered.dropped'),
       });
       inputLog.add('undelivered', { len: text.length, tail: text.slice(-16) });
-      if (settings.mode === 'live') {
+      if (settings.mode === 'live' && drafts.length === items.length) {
+        // review 7: only Batch drafts sent before switching to 即時 — they never were part of the live box, so the box
+        // and what live typing still has to send (C) stay as they are; the drafts are kept whole for「取回草稿」
+        keepDraft(drafts.join(''));
+        note(say('note.undelivered.kept'), 9000);
+      } else if (settings.mode === 'live') {
         // the box no longer matches what the Mac has: start clean (the Mac keeps what it typed); a Batch draft sent
         // before switching is kept whole for「取回草稿」(review 6: here, in this pass, so it keeps its place)
         if (drafts.length) keepDraft(drafts.join(''));

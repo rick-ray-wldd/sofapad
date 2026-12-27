@@ -92,7 +92,9 @@ put-back both fail the phone says the clipboard was not put back, as it does aft
 text then a Batch draft are kept as one draft in that order (a Batch draft already recovered is left out by its id).
 `sendAcked` gives the id that message got; a Batch text that could not go (the socket closing while the dot was
 still green) stays in the box and no id is recorded for it, so another message's report is not mistaken for it. A
-Batch text refused with `why: clipboard-lost` comes back with a note that also says the clipboard was not put back.
+Batch text refused with `why: clipboard-lost` comes back with a note that also says the clipboard was not put back. When a report names only Batch drafts sent before switching to 即時, they are kept for 「取回草稿」 and the live box
+and what it still has to send stay as they are (seventh review); the box is cleared only when the report names live
+typing or keys.
 
 **The Mac app** (the only change there): when it knows a `text` or `key` did not go out — no Accessibility
 permission, an event it could not make or that the end-to-end guard held back, a clipboard it could not write — the
@@ -101,7 +103,7 @@ refusal (late, locked, too long, unknown key, permission, inject) joins the page
 latest 200 skipped or refused ids; a phone that logs in again is told the latest 50 of them. While a refused id is
 still in that list, the same id again gets the same refusal, not `ok`; once it has dropped out, an old id sent again
 counts as handled (`dup`) and its first answer is not known any more. A restart of the Mac app clears all of it — what
-was handled, skipped or refused — so `boot` changes and the page reports every unacked message to Ray, saying the Mac restarted (never sends it again). A paste
+was handled, skipped or refused — so `boot` changes and the page reports to Ray every unacked message it has not already recovered (a Batch draft already put back or kept is left out by its id), saying the Mac restarted (never sends it again). A paste
 makes and checks its clipboard item before clearing the clipboard; a failed write puts the old clipboard back, tries
 again only while nothing else wrote to it, and says `clipboard-lost` (and logs it) when it could not. An ok ack still says only that the Mac sent the text on: it cannot see
 whether the window in front took it. A text shortcut is one acked `text` message, Enter one acked `key`, as before.

@@ -6,7 +6,7 @@
    "detail": "{\"lang\":\"en\",\"theme\":\"light\",\"bar\":\"#f2f3f5\",\"status\":\"default\",\"mode\":\"Live\",\"title\":\"Settings\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(242, 243, 245)\",\"input\":\"\",\"stored\":{\"lang\":null,\"theme\":null}}"
   },
   {
-   "name": "start (en-US, system light): every frame from the first is light (18 frames), no frame shows empty buttons",
+   "name": "start (en-US, system light): every frame from the first is light (19 frames), no frame shows empty buttons",
    "ok": true,
    "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"en\",\"pending\":true,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"\"}}"
   },
@@ -21,7 +21,7 @@
    "detail": "{\"lang\":\"zh-Hant\",\"theme\":\"dark\",\"bar\":\"#000000\",\"status\":\"black-translucent\",\"mode\":\"即時\",\"title\":\"設定\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(0, 0, 0)\",\"input\":\"\",\"stored\":{\"lang\":null,\"theme\":null}}"
   },
   {
-   "name": "start (zh-TW, system dark): every frame from the first is dark (19 frames), no frame shows empty buttons",
+   "name": "start (zh-TW, system dark): every frame from the first is dark (18 frames), no frame shows empty buttons",
    "ok": true,
    "detail": "{\"first\":{\"theme\":\"dark\",\"lang\":\"zh-Hant\",\"pending\":true,\"bg\":\"rgb(0, 0, 0)\",\"mode\":\"\"}}"
   },
@@ -36,7 +36,7 @@
    "detail": "{\"lang\":\"zh-Hant\",\"theme\":\"light\",\"bar\":\"#f2f3f5\",\"status\":\"default\",\"mode\":\"即時\",\"title\":\"設定\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(242, 243, 245)\",\"input\":\"\",\"stored\":{\"lang\":null,\"theme\":null}}"
   },
   {
-   "name": "start (zh-CN, system light): every frame from the first is light (18 frames), no frame shows empty buttons",
+   "name": "start (zh-CN, system light): every frame from the first is light (19 frames), no frame shows empty buttons",
    "ok": true,
    "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"zh-Hant\",\"pending\":true,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"\"}}"
   },
@@ -96,7 +96,7 @@
    "detail": "{\"lang\":\"zh-Hant\",\"theme\":\"light\",\"bar\":\"#f2f3f5\",\"status\":\"default\",\"mode\":\"即時\",\"title\":\"設定\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(242, 243, 245)\",\"input\":\"\",\"stored\":{\"lang\":null,\"theme\":\"light\"}}"
   },
   {
-   "name": "start (zh-TW, system dark, saved {\"theme\":\"light\"}): every frame from the first is light (19 frames), no frame shows empty buttons",
+   "name": "start (zh-TW, system dark, saved {\"theme\":\"light\"}): every frame from the first is light (18 frames), no frame shows empty buttons",
    "ok": true,
    "detail": "{\"first\":{\"theme\":\"light\",\"lang\":\"zh-Hant\",\"pending\":true,\"bg\":\"rgb(242, 243, 245)\",\"mode\":\"\"}}"
   },
@@ -201,7 +201,7 @@
    "detail": "{\"lang\":\"en\",\"theme\":\"dark\",\"bar\":\"#000000\",\"status\":\"black-translucent\",\"mode\":\"Live\",\"title\":\"Settings\",\"host\":\"Mac mini\",\"link\":\"ready\",\"opens\":1,\"bg\":\"rgb(0, 0, 0)\",\"input\":\"\",\"stored\":{\"lang\":\"auto\",\"theme\":\"dark\"}}"
   },
   {
-   "name": "the whole run on one connection per page load; no page error (switch took 5334 ms of test time)",
+   "name": "the whole run on one connection per page load; no page error (switch took 5433 ms of test time)",
    "ok": true,
    "detail": ""
   },

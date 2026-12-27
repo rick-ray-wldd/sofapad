@@ -90,6 +90,7 @@ export default {
   'note.undelivered.dropped': '連線中斷，',
   'note.undelivered.live': '{why}{what}沒有打到 Mac，也不會自動補送（以免打進別的視窗）。輸入框清空了，從 Mac 上現在的位置繼續打。',
   'note.undelivered.back': '{why}{what}沒有打到 Mac，也不會自動補送（以免打進別的視窗）。字放回輸入框了，確認 Mac 上要打的視窗後再按「送出」。',
+  'note.undelivered.kept': '{why}{what}沒有打到 Mac，也不會自動補送（以免打進別的視窗）。整段草稿先存起來了：回到整段模式可以按「取回草稿」。',
   'note.undelivered': '{why}{what}沒有打到 Mac，也不會自動補送（以免打進別的視窗）。',
   'note.notsent': '還沒連上 Mac，這個字沒有送出（連上以後也不會補送）。',
   'note.ghost': '剛送出的字又跑回輸入框：已擋下，沒有再送一次。',

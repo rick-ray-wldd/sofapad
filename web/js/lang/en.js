@@ -92,6 +92,7 @@ export default {
   'note.undelivered.dropped': 'The connection dropped: ',
   'note.undelivered.live': '{why}{what} didn’t reach the Mac and won’t be sent later (so it can’t land in another window). The text box is empty: carry on from where the Mac is now.',
   'note.undelivered.back': '{why}{what} didn’t reach the Mac and won’t be sent later (so it can’t land in another window). It’s back in the text box: check which window on the Mac should get it, then tap “Send”.',
+  'note.undelivered.kept': '{why}{what} didn’t reach the Mac and won’t be sent later (so it can’t land in another window). The Batch draft is kept: back in Batch mode, tap “Get draft back”.',
   'note.undelivered': '{why}{what} didn’t reach the Mac and won’t be sent later (so it can’t land in another window).',
   'note.notsent': 'Not connected to the Mac yet: this wasn’t sent (and won’t be sent later).',
   'note.ghost': 'Text you just sent came back into the text box: blocked, not sent again.',

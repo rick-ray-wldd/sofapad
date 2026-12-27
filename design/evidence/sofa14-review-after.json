@@ -1,7 +1,7 @@
 {
  "web": "after",
- "pass": 113,
- "total": 113,
+ "pass": 116,
+ "total": 116,
  "results": [
   {
    "name": "A1 繼續：Mac 還沒確認文字時，手機沒有送出 Enter",
@@ -453,6 +453,18 @@
   },
   {
    "name": "Z 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "a 整段 B 送出後切即時、打 C；B 收到 late → C 照樣送到 Mac，框裡的 C 沒被清掉",
+   "ok": true
+  },
+  {
+   "name": "a B 整份存起來（回到整段模式可以取回）",
+   "ok": true
+  },
+  {
+   "name": "a 沒有頁面錯誤",
    "ok": true
   }
  ]
