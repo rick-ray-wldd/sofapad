@@ -40,9 +40,10 @@ mac/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account sofapad -x ~/De
 
 1. Write `docs/release/<version>.md`: English, then a line with `---`, then Chinese (the update window shows the half
    in the Mac's language, without its "Download and install" part). Add `## <version> (date)` to `CHANGELOG.md`.
-   Update the README and `docs/INSTALL.md`. Commit. (The README's download links, "Latest version" and version
-   examples and INSTALL's file names stay on the published version until the new zip is on GitHub: switch them in
-   the commit that goes with the release, not before.)
+   Update the README. Commit. (The README's download links, "Latest version" and version examples stay on the
+   published version until the new zip is on GitHub: switch them in the commit that goes with the release, not
+   before. `docs/INSTALL.md` names no version — `SofaPad-<version>-macOS.zip` — and stays that way: `package.sh`
+   writes the version into the zip's copy, and `release.sh` stops if the guide names one.)
 2. Run, from the repository folder:
 
    ```bash
