@@ -3,9 +3,9 @@ import { Link } from './connection.js';
 import { TrackpadGestures, Momentum, MoveCoalescer } from './pointer.js';
 import { LiveTyping, InputLog, ClearedTextGuard, shortcutFromInsert } from './textsync.js';
 import { CaretPad } from './caret.js';
-import { LayoutStore, ROWS, ROW_NAMES, catalog } from './keyrow.js';
+import { QuickStore, catalog, messages, view, textOf } from './quick.js';
 import { VERSION, BUILD } from './version.js';
-import { BUILTIN_GROUPS, KEY_GROUPS, MODIFIERS, ShortcutStore, comboLabel, keyLabel, gestureShortcut, hotkeyHint, macStatusText } from './shortcuts.js';
+import { KEY_GROUPS, MODIFIERS, comboLabel, keyLabel, gestureShortcut, hotkeyHint, macStatusText } from './shortcuts.js';
 import { t, setLang, translate } from './i18n.js';
 import { macBuild, pageBuild, readMark, decide, reloadURL, cleanURL } from './follow.js';
 import { keyboardUp } from './viewport.js';
@@ -109,7 +109,7 @@ const store = {
 const DEFAULTS = {
   sens: 1.5, accel: 0.6, scroll: 1.0, reverse: false, lefty: false, longPress: true,
   hapticsOn: true, autocorrect: false, enterAfter: false, mode: 'live',
-  threeFinger: true, pinch: true, navFlick: false, sidePanel: true,
+  threeFinger: true, pinch: true, navFlick: false,
 };
 let settings = { ...DEFAULTS };
 try { settings = { ...DEFAULTS, ...JSON.parse(store.get('settings') || '{}') }; } catch { /* defaults */ }
@@ -140,6 +140,9 @@ function updateLayout() {
   const kbd = keyboardUp({ typing, visualHeight: vv?.height, layoutHeight: root.clientHeight });
   appEl.classList.toggle('typing', typing);
   appEl.classList.toggle('kbd', kbd);
+  // Batch: a draft still in the box keeps the text row on screen with the keyboard down, so 送出 is one tap away
+  // (and a send that could not go, offline, shows its text stays). SOFA-14; 4.5 showed the row all the time.
+  appEl.classList.toggle('draft', !!input && input.value !== '' && appEl.classList.contains('buffer'));
 }
 if (window.visualViewport) {
   visualViewport.addEventListener('resize', fitViewport);
@@ -168,6 +171,14 @@ window.pkmLink = link; // for tests and the latency page
 const dot = $('dot');
 const hostEl = $('host');
 const rttEl = $('rtt');
+let lastRtt = null;
+/** The delay: in ⚙︎ always, in the top bar only when it is slow enough to feel (SOFA-14; 4.5 showed it all the time). */
+function renderRtt() {
+  const slow = lastRtt != null && lastRtt > 150;
+  rttEl.textContent = lastRtt != null ? lastRtt + ' ms' : '';
+  rttEl.classList.toggle('slow', slow);
+  $('rttLine').textContent = lastRtt != null ? t('set.rtt', { ms: lastRtt }) : t('set.rtt.none');
+}
 const banner = $('banner');
 const pairSheet = $('pairSheet');
 const pairMsg = $('pairMsg');
@@ -215,8 +226,6 @@ function renderHost() {
 function onState(state, info) {
   hostShown = { state, info };
   dot.className = 'dot ' + (state === 'ready' ? 'ready' : state === 'offline' ? '' : 'connecting');
-  $('fabDot').className = dot.className;
-  $('sideDot').className = dot.className;
   renderHost();
   if (state === 'ready') {
     renderVersion();
@@ -244,14 +253,16 @@ function onState(state, info) {
     bannerState.incompatible = null;
     pairSheet.hidden = false;
   } else if (state === 'offline') {
-    rttEl.textContent = '';
+    lastRtt = null;
+    renderRtt();
     bannerState.incompatible = null;   // the next hello says again whether the versions fit
     if (info.reason === 'replaced') bannerState.replaced = true;
     else bannerState.offline = true;
     releaseLocalState();
   } else if (state === 'incompatible') {
     // SOFA-12: this page and the Mac app speak protocol versions that don't fit; the link keeps looking
-    rttEl.textContent = '';
+    lastRtt = null;
+    renderRtt();
     bannerState.offline = false;
     bannerState.incompatible = info;
     pairSheet.hidden = true;
@@ -318,7 +329,8 @@ function note(text, ms = 4000) {
 function onEvent(m) {
   switch (m.t) {
     case 'rtt':
-      rttEl.textContent = Math.round(m.rtt) + ' ms';
+      lastRtt = Math.round(m.rtt);
+      renderRtt();
       break;
     case 'status':
       bannerState.perm = m.perm !== false;
@@ -541,8 +553,8 @@ function applyGestureSettings() {
   });
 }
 
-/** Touches on the scroll strip, the floating buttons or the shortcut panel are not trackpad touches. */
-const notPad = (el) => !!(el && el.closest && el.closest('.strip, .fab, .panel'));
+/** Touches on the scroll strip are not trackpad touches. */
+const notPad = (el) => !!(el && el.closest && el.closest('.strip'));
 
 function padTouches(e) {
   const out = [];
@@ -639,7 +651,6 @@ function setDragLock(on, notify = true) {
   if (on === dragLocked) return;
   dragLocked = on;
   btnLock.setAttribute('aria-pressed', String(on));
-  for (const id of ['fabLock', 'sideLock']) $(id).setAttribute('aria-pressed', String(on));
   renderLock();
   dragBadge.hidden = !on;
   pad.classList.toggle('dragging', on);
@@ -647,12 +658,9 @@ function setDragLock(on, notify = true) {
   haptic();
 }
 function renderLock() {
-  btnLock.textContent = t(dragLocked ? 'btn.release' : 'btn.lock');
-  for (const id of ['fabLock', 'sideLock']) $(id).textContent = t(dragLocked ? 'fab.release' : 'fab.lock');
+  $('lockCap').textContent = t(dragLocked ? 'btn.release' : 'btn.lock');
 }
 tap(btnLock, () => setDragLock(!dragLocked));
-tap($('fabLock'), () => setDragLock(!dragLocked));
-tap($('sideLock'), () => setDragLock(!dragLocked));
 
 /** Connection lost or page hidden: forget local "held" state (the Mac side releases on its own). */
 function releaseLocalState() {
@@ -699,399 +707,228 @@ function bindKeyButton(b) {
   });
 }
 
-// ‹ › at the ends of the key row while there is more to scroll to (I-19)
+// ---------- the shortcut row (SOFA-14): Ray's own one-tap buttons (js/quick.js) ----------
+// One list, shown under the pad (portrait), right above the keyboard while typing, and as the landscape column's grid.
+// It holds what 4.5's three rows, the ⌘ panel and the custom shortcuts held. A key goes like 4.5's key row did
+// (sendKey: text still waiting goes first, the typed piece ends, an armed modifier joins); a text goes as one acked
+// `text`, then ⏎ when the item says so. The cursor pad and ⇧ 選取 are items too.
+const quick = new QuickStore(store);
 const keyStrip = $('keyStrip');
-const keysWrap = $('keysWrap');
-function updateKeysHint() {
-  const max = keyStrip.scrollWidth - keyStrip.clientWidth;
-  keysWrap.classList.toggle('more-left', keyStrip.scrollLeft > 4);
-  keysWrap.classList.toggle('more-right', keyStrip.scrollLeft < max - 4);
-}
-keyStrip.addEventListener('scroll', updateKeysHint, { passive: true });
-if (window.ResizeObserver) new ResizeObserver(updateKeysHint).observe(keyStrip);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-// The rows (PKM-3-1 ②, D-28; SOFA-8, D-47): the input row's cells next to the box, the key row (即時／整段 and
-// ⌘ 快捷鍵 stay first, ✎ edits) and, in landscape, the side panel's extra cells. All three come from the saved layout;
-// the cursor pad and ⇧ 選取 are cells too, so they can be moved or taken out like any key.
-const customShortcuts = new ShortcutStore(store);
-const layout = new LayoutStore(store, () => customShortcuts.items);
-const inputCells = $('inputCells');
-const sideCells = $('sideCells');
-function cellButton(it) {
-  const b = document.createElement('button');
-  b.className = 'row-item';
-  b.textContent = it.label;
-  b.title = it.name;
+function sendQuickText(it) {
+  const msgs = messages(it);
+  if (!msgs || !msgs.length) return;
+  textFirst();
+  commitLive('shortcut');
+  for (const m of msgs) link.sendReliable({ ...m, at: Date.now() });
+  clearArmed();
+  haptic();
+  toast(t('toast.text', { label: view(it).label }));
+}
+
+function quickButton(it) {
+  const v = view(it);
+  const b = el('button', 'q-item');
   b.dataset.id = it.id;
-  if (it.kind === 'select') {
+  b.dataset.kind = it.kind;
+  b.append(el('b', '', v.label));
+  const showDetail = v.detail && v.detail !== v.label;
+  if (showDetail) b.append(el('i', '', v.detail));
+  b.setAttribute('aria-label', showDetail ? `${v.label} ${v.detail}` : v.label);
+  if (it.kind === 'text') {
+    stripButton(b, { onTap: () => sendQuickText(it) });
+  } else if (it.kind === 'keys') {
+    b.dataset.k = it.key;
+    if (it.mods.length) b.dataset.mods = it.mods.join(',');
+    if (v.repeat) b.setAttribute('data-repeat', '');
+    bindKeyButton(b);
+  } else if (v.kind === 'select') {
     // ⇧ 選取 (SOFA-6): the cursor pad selects (Shift + arrows) until it is pressed again
     b.id = 'caretSelect';
     b.classList.add('caret-select');
     b.setAttribute('aria-label', t('caret.select.aria'));
     b.setAttribute('aria-pressed', String(caretPad.sticky));
     stripButton(b, { onTap: () => { caretPad.setSelect(!caretPad.sticky); haptic(); renderCaret(); } });
-  } else if (it.kind === 'mod') {
-    b.dataset.mod = it.mod;
+  } else if (v.kind === 'mod') {
+    b.dataset.mod = it.cell.slice(2);
     b.classList.add('mod');
-    b.classList.toggle('armed', armed.has(it.mod));
+    b.classList.toggle('armed', armed.has(b.dataset.mod));
     bindModButton(b);
-  } else {
-    b.dataset.k = it.k;
-    if (it.mods.length) b.dataset.mods = it.mods.join(',');
-    if (it.repeat) b.setAttribute('data-repeat', '');
-    bindKeyButton(b);
   }
   return b;
 }
-function fillRow(container, row) {
-  for (const it of layout.items(row)) container.append(it.kind === 'caret' ? caretPadEl : cellButton(it));
-}
-function editButton() {
-  const edit = document.createElement('button');
-  edit.className = 'row-edit';
-  edit.textContent = t('keys.edit');
-  edit.setAttribute('aria-label', t('keys.edit.aria'));
-  stripButton(edit, { onTap: () => openRowEditor('keys') });
-  return edit;
-}
-function renderRows() {
-  layout.prune();
-  // the cursor pad is one element, moved to the row it is in; taken out of every row, a drag on it ends
-  if (!layout.where('x:caret')) { caretTouch = null; caretPad.end(); caretPadEl.remove(); }
-  if (!layout.where('x:select') && caretPad.sticky) caretPad.setSelect(false);
-  inputCells.textContent = '';
-  fillRow(inputCells, 'input');
-  for (const b of keyStrip.querySelectorAll('.row-item, .row-edit')) b.remove();
-  fillRow(keyStrip, 'keys');
-  keyStrip.append(editButton());
-  sideCells.textContent = '';
-  fillRow(sideCells, 'side');
-  sideCells.append(editButton());
+
+function renderQuick() {
+  const has = (cell) => quick.items.some((x) => x.kind === 'cell' && x.cell === cell);
+  // the cursor pad is one element, put where its item is; taken out of the row, a drag on it ends
+  if (!has('x:caret')) { caretTouch = null; caretPad.end(); caretPadEl.remove(); }
+  if (!has('x:select') && caretPad.sticky) caretPad.setSelect(false);
+  keyStrip.textContent = '';
+  for (const it of quick.items) keyStrip.append(it.kind === 'cell' && it.cell === 'x:caret' ? caretPadEl : quickButton(it));
   renderCaret();
-  updateKeysHint();
 }
+stripButton($('quickEditBtn'), { onTap: () => openQuickEditor() });
 
-// ---------- row editor ----------
-const rowSheet = $('rowSheet');
-const rowCurrent = $('rowCurrent');
-const rowCatalog = $('rowCatalog');
-let rowAddCustomPending = false;
-let editRow = 'keys';
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// ---------- the shortcut editor ----------
+const quickSheet = $('quickSheet');
+const quickList = $('quickList');
+const quickCatalogEl = $('quickCatalog');
+let lastRemoved = null;
 
-function openRowEditor(row = 'keys') {
+function setQuickMsg(text, undo = false) {
+  $('quickMsg').textContent = text || '';
+  $('quickUndo').hidden = !undo;
+}
+function openQuickEditor() {
   input.blur();
-  editRow = row;
-  $('rowMsg').textContent = '';
-  renderRowEditor();
-  rowSheet.hidden = false;
+  setQuickMsg('');
+  $('ioMsg').textContent = '';
+  renderQuickEditor();
+  quickSheet.hidden = false;
 }
-function rowChanged(msg) {
-  renderRowEditor();
-  renderRows();
-  if (msg != null) $('rowMsg').textContent = msg;
+function quickChanged(msg, undo = false) {
+  renderQuickEditor();
+  renderQuick();
+  if (msg != null) setQuickMsg(msg, undo);
 }
-function renderRowEditor() {
-  layout.prune();
-  for (const t of $('rowTabs').querySelectorAll('[data-row]')) t.setAttribute('aria-selected', String(t.dataset.row === editRow));
-  $('rowNote').textContent = t('rowed.note', { row: t(`rowed.note.${editRow}`) });
-  rowCurrent.textContent = '';
-  const items = layout.items(editRow);
-  items.forEach((it, i) => {
+function removeQuick(it) {
+  const label = view(it).label;
+  lastRemoved = quick.remove(it.id);
+  quickChanged(t('qe.removed', { label }), !!lastRemoved);
+}
+function renderQuickEditor() {
+  quickList.textContent = '';
+  for (const it of quick.items) {
+    const v = view(it);
     const li = el('li');
     li.dataset.id = it.id;
+    const del = el('button', 'del', '−');
+    del.type = 'button';
+    del.setAttribute('aria-label', t('qe.delete.aria', { label: v.label }));
+    del.addEventListener('click', () => removeQuick(it));
+    const what = el('button', 'what');
+    what.type = 'button';
+    what.append(el('b', '', v.label), el('i', '', it.kind === 'cell' ? t('qe.cell') : v.detail));
+    if (it.kind === 'cell') what.tabIndex = -1;
+    else {
+      what.setAttribute('aria-label', t('qe.edit.aria', { label: v.label }));
+      what.addEventListener('click', () => openQuickForm(it));
+    }
     const handle = el('span', 'handle', '≡');
-    handle.setAttribute('aria-label', t('rowed.drag.aria', { label: it.label }));
-    const small = (text, label, fn, disabled) => {
-      const b = el('button', '', text);
-      b.type = 'button';
-      b.setAttribute('aria-label', label);
-      b.disabled = disabled;
-      b.addEventListener('click', fn);
-      return b;
-    };
-    li.append(handle, el('span', 'lbl', it.label), el('span', 'nm', it.name),
-      small('↑', t('rowed.earlier'), () => { layout.move(editRow, it.id, -1); rowChanged(''); }, i === 0),
-      small('↓', t('rowed.later'), () => { layout.move(editRow, it.id, 1); rowChanged(''); }, i === items.length - 1),
-      small('✕', t('rowed.remove'), () => { layout.remove(editRow, it.id); rowChanged(t('rowed.removed', { row: ROW_NAMES[editRow], label: it.label })); }, false));
-    rowCurrent.append(li);
-  });
-  if (!items.length) rowCurrent.append(el('li', 'empty', t('rowed.empty')));
-  rowCatalog.textContent = '';
-  for (const g of catalog(customShortcuts.items)) {
+    handle.setAttribute('role', 'button');
+    handle.setAttribute('aria-label', t('qe.drag.aria', { label: v.label }));
+    li.append(del, what, el('span', 'tag', v.tag), handle);
+    quickList.append(li);
+  }
+  if (!quick.items.length) quickList.append(el('li', 'empty', t('qe.empty')));
+  quickCatalogEl.textContent = '';
+  for (const g of catalog()) {
+    const head = el('div', 'cat-head');
+    head.dataset.group = g.id;
+    head.append(el('h4', '', g.label));
+    if (g.bulk) {
+      const all = el('button', 'chip', t('qe.addAll'));
+      all.type = 'button';
+      all.dataset.addAll = g.id;
+      all.addEventListener('click', () => quickChanged(t('qe.addedAll', quick.addAll(g.items))));
+      head.append(all);
+    }
     const chips = el('div', 'chips');
-    if (!g.items.length) chips.append(el('p', 'empty', t('rowed.noCustom')));
+    chips.dataset.group = g.id;
     for (const it of g.items) {
+      const v = view(it);
       const b = el('button');
       b.type = 'button';
-      b.dataset.id = it.id;
-      b.setAttribute('aria-pressed', String(layout.has(editRow, it.id)));
-      b.append(document.createTextNode(it.label));
-      const elsewhere = it.id.startsWith('x:') && layout.where(it.id) && layout.where(it.id) !== editRow ? layout.where(it.id) : null;
-      if (it.name !== it.label || elsewhere) b.append(el('small', '', elsewhere ? t('rowed.in', { row: ROW_NAMES[elsewhere] }) : it.name));
+      b.setAttribute('aria-pressed', String(quick.has(it)));
+      b.append(document.createTextNode(v.label));
+      if (v.detail && v.detail !== v.label) b.append(el('small', '', v.detail));
       b.addEventListener('click', () => {
-        if (layout.has(editRow, it.id)) { layout.remove(editRow, it.id); rowChanged(t('rowed.removed', { row: ROW_NAMES[editRow], label: it.label })); return; }
-        const from = layout.where(it.id);
-        const r = layout.add(editRow, it.id);
-        rowChanged(r !== true ? r : it.id.startsWith('x:') && from
-          ? t('rowed.moved', { label: it.label, from: ROW_NAMES[from], to: ROW_NAMES[editRow] })
-          : t('rowed.added', { row: ROW_NAMES[editRow], label: it.label, name: it.name }));
+        const r = quick.add(it);
+        quickChanged(typeof r === 'string' ? r : t('qe.added', { label: v.label }));
       });
       chips.append(b);
     }
-    rowCatalog.append(el('h3', '', g.label), chips);
+    quickCatalogEl.append(head, chips);
   }
+  renderQuickReset();
 }
-for (const t of $('rowTabs').querySelectorAll('[data-row]')) {
-  t.addEventListener('click', () => { editRow = t.dataset.row; $('rowMsg').textContent = ''; renderRowEditor(); });
-}
-// Drag ≡ to reorder: the item jumps to the place nearest the finger (works for the list and the wrapped
-// landscape layout alike).
-let rowDrag = null;
-rowCurrent.addEventListener('pointerdown', (e) => {
+$('quickUndo').addEventListener('click', () => {
+  if (lastRemoved && quick.restore(lastRemoved)) quickChanged(t('qe.restored', { label: view(lastRemoved.item).label }));
+  else setQuickMsg('');
+  lastRemoved = null;
+});
+$('quickDone').addEventListener('click', () => { quickSheet.hidden = true; });
+$('quickAdd').addEventListener('click', () => openQuickForm(null));
+const renderQuickReset = () => { const b = $('quickReset'); b.textContent = t(b.dataset.armed === '1' ? 'qe.reset.again' : 'qe.reset'); };
+$('quickReset').addEventListener('click', () => {
+  // two steps, no blocking dialog
+  const b = $('quickReset');
+  if (b.dataset.armed !== '1') {
+    b.dataset.armed = '1';
+    renderQuickReset();
+    setTimeout(() => { b.dataset.armed = ''; renderQuickReset(); }, 3000);
+    return;
+  }
+  b.dataset.armed = '';
+  quick.reset();
+  lastRemoved = null;
+  quickChanged(t('qe.wasReset'));
+});
+// Drag ≡ to reorder: the item jumps to the place nearest the finger; near the card's edges the card scrolls.
+let quickDrag = null;
+quickList.addEventListener('pointerdown', (e) => {
   const handle = e.target.closest('.handle');
   if (!handle) return;
   const li = handle.closest('li');
-  rowDrag = { id: li.dataset.id, pointer: e.pointerId };
-  rowCurrent.setPointerCapture(e.pointerId);
+  quickDrag = { id: li.dataset.id, pointer: e.pointerId };
+  quickList.setPointerCapture(e.pointerId);
   li.classList.add('dragging');
   e.preventDefault();
 });
-rowCurrent.addEventListener('pointermove', (e) => {
-  if (!rowDrag || e.pointerId !== rowDrag.pointer) return;
-  // near the top or bottom of the editor, scroll it so a long list can be dragged end to end
-  const card = rowCurrent.closest('.sheet-card');
+quickList.addEventListener('pointermove', (e) => {
+  if (!quickDrag || e.pointerId !== quickDrag.pointer) return;
+  const card = quickList.closest('.sheet-card');
   const cr = card.getBoundingClientRect();
   if (e.clientY < cr.top + 48) card.scrollTop -= 16;
   else if (e.clientY > cr.bottom - 48) card.scrollTop += 16;
-  const lis = [...rowCurrent.querySelectorAll('li[data-id]')];
+  const lis = [...quickList.querySelectorAll('li[data-id]')];
   let best = -1;
   let bestD = Infinity;
   lis.forEach((li, i) => {
     const r = li.getBoundingClientRect();
-    const d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+    const d = Math.abs(e.clientY - (r.top + r.height / 2));
     if (d < bestD) { bestD = d; best = i; }
   });
-  const from = layout.ids(editRow).indexOf(rowDrag.id);
-  if (best >= 0 && layout.moveTo(editRow, from, best)) {
-    renderRowEditor();
-    const moved = [...rowCurrent.querySelectorAll('li[data-id]')].find((li) => li.dataset.id === rowDrag.id);
-    if (moved) moved.classList.add('dragging');
+  const from = quick.items.findIndex((x) => x.id === quickDrag.id);
+  if (best >= 0 && quick.moveTo(from, best)) {
+    renderQuickEditor();
+    quickList.querySelector(`li[data-id="${quickDrag.id}"]`)?.classList.add('dragging');
   }
 });
-const endRowDrag = () => { if (!rowDrag) return; rowDrag = null; rowChanged(''); };
-rowCurrent.addEventListener('pointerup', endRowDrag);
-rowCurrent.addEventListener('pointercancel', endRowDrag);
-$('rowDone').addEventListener('click', () => { rowSheet.hidden = true; });
-$('rowReset').addEventListener('click', () => { layout.reset(); rowChanged(t('rowed.wasReset')); });
-$('rowEditBtn').addEventListener('click', () => { $('settingsSheet').hidden = true; openRowEditor('input'); });
+const endQuickDrag = () => { if (!quickDrag) return; quickDrag = null; quickChanged(''); };
+quickList.addEventListener('pointerup', endQuickDrag);
+quickList.addEventListener('pointercancel', endQuickDrag);
+$('rowEditBtn').addEventListener('click', () => { $('settingsSheet').hidden = true; openQuickEditor(); });
 
-// ---------- shortcut panel (built-in + "我的") and the custom shortcut editor ----------
-const panel = $('shortcutPanel');
-const shortcutList = $('shortcutList');
-
-function shortcutButton(s, closeAfter) {
-  const b = document.createElement('button');
-  const combo = document.createElement('span');
-  combo.className = 'combo';
-  combo.textContent = comboLabel(s);
-  const name = document.createElement('span');
-  name.className = 'name';
-  name.textContent = s.label;
-  b.append(combo, name);
-  b.dataset.combo = comboLabel(s);
-  tapScrollable(b, () => {
-    sendCombo(s);
-    toast(t('toast.combo', { name: s.label, combo: comboLabel(s) }));
-    if (closeAfter) setPanel(false);
-  });
-  return b;
-}
-
-function renderPanel() {
-  shortcutList.textContent = '';
-  const groups = [{ id: 'mine', label: t('panel.mine'), items: customShortcuts.items }, ...BUILTIN_GROUPS];
-  for (const g of groups) {
-    const section = document.createElement('section');
-    section.className = 'sc-group';
-    section.dataset.group = g.id;
-    const h = document.createElement('h3');
-    h.textContent = g.label;
-    section.append(h);
-    if (g.id === 'mine' && g.items.length === 0) {
-      const p = document.createElement('p');
-      p.className = 'sc-empty';
-      p.textContent = t('panel.mine.empty');
-      section.append(p);
-    } else {
-      const grid = document.createElement('div');
-      grid.className = 'sc-grid';
-      // Custom ones close the panel (usually a one-off); editing ones keep it open for copy → paste.
-      for (const s of g.items) grid.append(shortcutButton(s, g.id === 'mine' || !!s.close));
-      section.append(grid);
-    }
-    shortcutList.append(section);
-  }
-}
-
-function setPanel(open) {
-  if (open) renderPanel();
-  panel.hidden = !open;
-  $('fabShortcuts').setAttribute('aria-pressed', String(open));
-}
-stripButton($('shortcutsBtn'), { onTap: () => setPanel(panel.hidden) });
-tap($('fabShortcuts'), () => setPanel(panel.hidden));
-tap($('closeShortcuts'), () => setPanel(false));
-
-// Editor
-const editorSheet = $('editorSheet');
-const customList = $('customList');
-const form = $('shortcutForm');
-const scKey = $('scKey');
-let editingId = null;
-let picked = new Set();
-
-function renderKeyOptions() {
-  const value = scKey.value;
-  scKey.textContent = '';
-  for (const g of KEY_GROUPS) {
-    const og = document.createElement('optgroup');
-    og.label = g.label;
-    for (const k of g.keys) {
-      const o = document.createElement('option');
-      o.value = k;
-      o.textContent = k.length > 1 && keyLabel(k) !== k ? t('key.option', { label: keyLabel(k), key: k }) : keyLabel(k);
-      og.append(o);
-    }
-    scKey.append(og);
-  }
-  if (value) scKey.value = value;
-}
-renderKeyOptions();
-for (const m of MODIFIERS) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.dataset.pick = m.id;
-  b.setAttribute('aria-pressed', 'false');
-  b.textContent = `${m.symbol} ${m.name}`;
-  $('modPicks').append(b);
-}
-
-function formValue() {
-  return { label: $('scLabel').value, key: scKey.value, mods: MODIFIERS.map((m) => m.id).filter((m) => picked.has(m)) };
-}
-function renderPreview() {
-  $('scPreview').textContent = comboLabel(formValue());
-  for (const b of form.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String(picked.has(b.dataset.pick)));
-}
-function openForm(item) {
-  editingId = item ? item.id : null;
-  picked = new Set(item ? item.mods : ['cmd']);
-  $('scLabel').value = item ? item.label : '';
-  scKey.value = item ? item.key : 'a';
-  $('scMsg').textContent = '';
-  form.hidden = false;
-  renderPreview();
-}
-for (const b of form.querySelectorAll('[data-pick]')) {
-  b.addEventListener('click', () => {
-    const m = b.dataset.pick;
-    if (picked.has(m)) picked.delete(m); else picked.add(m);
-    renderPreview();
-  });
-}
-scKey.addEventListener('change', renderPreview);
-$('scLabel').addEventListener('input', renderPreview);
-form.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const v = formValue();
-  if (v.mods.length === 0 && /^[a-z0-9]$/.test(v.key)) {
-    $('scMsg').textContent = t('ed.needMod');
-    return;
-  }
-  const wasNew = !editingId;
-  const r = editingId ? customShortcuts.update(editingId, v) : customShortcuts.add(v);
-  if (typeof r === 'string') { $('scMsg').textContent = r; return; }
-  form.hidden = true;
-  renderCustomList();
-  if (rowAddCustomPending && wasNew) {
-    // came from the key row editor's「＋ 新增自訂按鈕」: put it on the row and go back there
-    rowAddCustomPending = false;
-    layout.add(editRow, `u:${r.id}`);
-    editorSheet.hidden = true;
-    rowChanged(t('rowed.customAdded', { row: ROW_NAMES[editRow], combo: comboLabel(r), label: r.label }));
-  }
-});
-$('scCancel').addEventListener('click', () => {
-  form.hidden = true;
-  if (rowAddCustomPending) { rowAddCustomPending = false; editorSheet.hidden = true; }
-});
-$('rowAddCustom').addEventListener('click', () => {
-  rowAddCustomPending = true;
-  renderCustomList();
-  $('ioMsg').textContent = '';
-  editorSheet.hidden = false;
-  openForm(null);
-});
-
-function renderCustomList() {
-  customList.textContent = '';
-  customShortcuts.items.forEach((s, i) => {
-    const li = document.createElement('li');
-    const combo = document.createElement('span');
-    combo.className = 'combo';
-    combo.textContent = comboLabel(s);
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = s.label;
-    const btn = (text, label, fn, disabled = false) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = text;
-      b.setAttribute('aria-label', label);
-      b.disabled = disabled;
-      b.addEventListener('click', fn);
-      return b;
-    };
-    li.append(combo, name,
-      btn('↑', t('ed.up'), () => { customShortcuts.move(s.id, -1); renderCustomList(); }, i === 0),
-      btn('↓', t('ed.down'), () => { customShortcuts.move(s.id, 1); renderCustomList(); }, i === customShortcuts.items.length - 1),
-      btn('✎', t('ed.edit'), () => openForm(s)),
-      btn('✕', t('ed.delete'), () => { customShortcuts.remove(s.id); renderCustomList(); }));
-    customList.append(li);
-  });
-  if (!panel.hidden) renderPanel();
-  renderRows();                         // a renamed or deleted custom shortcut changes the rows too
-  if (!rowSheet.hidden) renderRowEditor();
-}
-
-$('editShortcuts').addEventListener('click', () => {
-  input.blur();
-  renderCustomList();
-  form.hidden = true;
-  $('ioMsg').textContent = '';
-  editorSheet.hidden = false;
-});
-$('addShortcut').addEventListener('click', () => openForm(null));
-$('closeEditor').addEventListener('click', () => { rowAddCustomPending = false; editorSheet.hidden = true; renderPanel(); });
+// export / import (another phone; 4.x's shortcut export too)
 $('exportBtn').addEventListener('click', () => {
   const io = $('ioText');
-  io.value = customShortcuts.exportJSON();
+  io.value = quick.exportJSON();
   io.focus();
   io.select();
   let copied = false;
   try { copied = document.execCommand('copy'); } catch { copied = false; }
-  $('ioMsg').textContent = copied ? t('io.copied', { n: customShortcuts.items.length }) : t('io.selected');
+  $('ioMsg').textContent = copied ? t('io.copied', { n: quick.items.length }) : t('io.selected');
 });
 function doImport(mode) {
-  const r = customShortcuts.importJSON($('ioText').value, mode);
+  const r = quick.importJSON($('ioText').value, mode);
   $('ioMsg').textContent = r.error ? t('io.failed', { error: r.error }) : t('io.imported', r);
-  renderCustomList();
+  quickChanged(null);
 }
 $('importAppend').addEventListener('click', () => doImport('append'));
 const renderImportReplace = () => { const b = $('importReplace'); b.textContent = t(b.dataset.armed === '1' ? 'io.replace.again' : 'io.replace'); };
 $('importReplace').addEventListener('click', () => {
-  // Two-step confirm without a blocking dialog.
   const b = $('importReplace');
   if (b.dataset.armed !== '1') {
     b.dataset.armed = '1';
@@ -1104,42 +941,115 @@ $('importReplace').addEventListener('click', () => {
   doImport('replace');
 });
 
-// ---------- floating buttons (landscape full screen; typing in portrait) ----------
-function fabKeyboard(e) {
+// ---------- one shortcut: name, keys or text ----------
+const qfSheet = $('quickFormSheet');
+const qform = $('quickForm');
+const qfKey = $('qfKey');
+const COMMON_KEYS = ['enter', 'escape', 'tab', 'space', 'backspace', 'left', 'up', 'down', 'right'];
+let qf = { id: null, kind: 'keys', mods: new Set(), key: 'enter' };
+
+function renderKeyOptions() {
+  qfKey.textContent = '';
+  for (const g of KEY_GROUPS) {
+    const og = document.createElement('optgroup');
+    og.label = g.label;
+    for (const k of g.keys) {
+      const o = document.createElement('option');
+      o.value = k;
+      o.textContent = k.length > 1 && keyLabel(k) !== k ? t('key.option', { label: keyLabel(k), key: k }) : keyLabel(k);
+      og.append(o);
+    }
+    qfKey.append(og);
+  }
+  qfKey.value = qf.key;
+}
+for (const m of MODIFIERS) {
+  const b = el('button', '', m.symbol);
+  b.type = 'button';
+  b.dataset.pick = m.id;
+  b.setAttribute('aria-label', m.name);
+  b.setAttribute('aria-pressed', 'false');
+  b.addEventListener('click', () => { if (qf.mods.has(m.id)) qf.mods.delete(m.id); else qf.mods.add(m.id); renderQuickForm(); });
+  $('modPicks').append(b);
+}
+for (const k of COMMON_KEYS) {
+  const b = el('button', '', keyLabel(k));
+  b.type = 'button';
+  b.dataset.key = k;
+  b.setAttribute('role', 'radio');
+  b.addEventListener('click', () => { qf.key = k; renderQuickForm(); });
+  $('keyPicks').append(b);
+}
+qfKey.addEventListener('change', () => { qf.key = qfKey.value; renderQuickForm(); });
+for (const b of $('qfKind').querySelectorAll('[data-kind]')) b.addEventListener('click', () => { qf.kind = b.dataset.kind; renderQuickForm(); });
+for (const id of ['qfLabel', 'qfTextInput', 'qfEnter']) $(id).addEventListener('input', () => renderQuickForm());
+
+function qfValue() {
+  const label = $('qfLabel').value;
+  if (qf.kind === 'text') return { kind: 'text', label, text: $('qfTextInput').value, enter: $('qfEnter').checked };
+  return { kind: 'keys', label, key: qf.key, mods: MODIFIERS.map((m) => m.id).filter((m) => qf.mods.has(m)) };
+}
+function openQuickForm(it) {
+  qf = { id: it ? it.id : null, kind: it ? it.kind : 'keys', mods: new Set(it && it.kind === 'keys' ? it.mods : []), key: it && it.kind === 'keys' ? it.key : 'enter' };
+  $('qfLabel').value = it ? view(it).label : '';
+  $('qfTextInput').value = it && it.kind === 'text' ? textOf(it) : '';
+  $('qfEnter').checked = it && it.kind === 'text' ? !!it.enter : true;
+  $('qfMsg').textContent = '';
+  qfKey.value = qf.key;
+  qfSheet.hidden = false;
+  renderQuickForm();
+}
+function renderQuickForm() {
+  $('qfTitle').textContent = t(qf.id ? 'qf.edit' : 'qf.new');
+  for (const b of $('qfKind').querySelectorAll('[data-kind]')) b.setAttribute('aria-checked', String(b.dataset.kind === qf.kind));
+  $('qfKeys').hidden = qf.kind !== 'keys';
+  $('qfText').hidden = qf.kind !== 'text';
+  for (const b of $('modPicks').querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String(qf.mods.has(b.dataset.pick)));
+  for (const b of $('keyPicks').querySelectorAll('[data-key]')) b.setAttribute('aria-checked', String(b.dataset.key === qf.key));
+  if (qfKey.value !== qf.key) qfKey.value = qf.key;
+  const v = qfValue();
+  $('qfPreview').textContent = v.kind === 'keys' ? t('qf.preview.keys', { combo: comboLabel(v) }) : t(v.enter ? 'qf.preview.textEnter' : 'qf.preview.text');
+  $('qfDelete').hidden = !qf.id;
+}
+qform.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (document.activeElement === input) {
-    input.blur();
-  } else {
-    appEl.classList.add('typing'); // makes the text row visible in landscape before focusing it
+  const v = qfValue();
+  if (v.kind === 'keys' && v.mods.length === 0 && /^[a-z0-9]$/.test(v.key)) { $('qfMsg').textContent = t('ed.needMod'); return; }
+  const wasNew = !qf.id;
+  const r = qf.id ? quick.update(qf.id, v) : quick.add(v);
+  if (typeof r === 'string') { $('qfMsg').textContent = r; return; }
+  qfSheet.hidden = true;
+  quickChanged(wasNew ? t('qe.added', { label: view(r).label }) : '');
+});
+$('qfCancel').addEventListener('click', () => { qfSheet.hidden = true; });
+$('qfDelete').addEventListener('click', () => {
+  const it = quick.get(qf.id);
+  qfSheet.hidden = true;
+  if (it) removeQuick(it);
+});
+
+// ---------- the round buttons' keyboard, ⌄, full screen ----------
+function toggleKeyboard(e) {
+  e.preventDefault();
+  if (document.activeElement === input) input.blur();
+  else {
+    appEl.classList.add('typing'); // shows the box before focusing it
     input.focus();
   }
   updateLayout();
 }
 // touchend (not touchstart): iOS only opens the keyboard for focus() inside a user-activation event.
-for (const id of ['fabKeyboard', 'sideKeyboard']) {
-  $(id).addEventListener('touchend', fabKeyboard, { passive: false });
-  $(id).addEventListener('click', (e) => { if (e.detail === 0 || !('ontouchstart' in window)) fabKeyboard(e); });
-}
-for (const id of ['fabStatus', 'sideStatus']) tap($(id), () => { bannerState.replaced = false; link.reconnectNow(); });
-for (const id of ['fabSettings', 'sideSettings']) $(id).addEventListener('click', () => $('settingsBtn').click());
-// Landscape side panel (SOFA-8, D-48): ‹ collapses it (full-screen pad, as in 4.2), › on the floating buttons opens it.
-// Collapsed, it still comes back while typing, since it has the text box.
-function setSidePanel(open) {
-  settings.sidePanel = open;
-  saveSettings();
-  applyAll();
-  haptic();
-}
-tap($('sideClose'), () => setSidePanel(false));
-tap($('fabSide'), () => setSidePanel(true));
+$('btnKeyboard').addEventListener('touchend', toggleKeyboard, { passive: false });
+$('btnKeyboard').addEventListener('click', (e) => { if (e.detail === 0 || !('ontouchstart' in window)) toggleKeyboard(e); });
+tap($('kbdClose'), () => { input.blur(); updateLayout(); });
 const fsEnabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
 if (fsEnabled) {
   // Only where the Fullscreen API really works (Android, iPad); iPhone Safari has none (D-16, S-109).
-  $('fabFullscreen').hidden = false;
-  $('fabFullscreen').addEventListener('click', () => {
-    const el = document.documentElement;
+  $('fullscreenBtn').hidden = false;
+  $('fullscreenBtn').addEventListener('click', () => {
+    const d = document.documentElement;
     if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    else (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
   });
 }
 
@@ -1165,12 +1075,15 @@ function applyTypingSettings() {
   const live = settings.mode === 'live';
   modeBtn.textContent = t(live ? 'mode.live' : 'mode.buffer');
   appEl.classList.toggle('buffer', !live);
-  sendBtn.hidden = live;
+  // Live: ⏎ (Enter on the Mac, like 4.5's ⏎ cell next to the box); Batch: 送出 (the draft goes as one text)
+  sendBtn.textContent = live ? '⏎' : t('input.send');
+  sendBtn.setAttribute('aria-label', t(live ? 'input.enter.aria' : 'input.send'));
   input.setAttribute('autocorrect', settings.autocorrect ? 'on' : 'off');
   input.setAttribute('autocomplete', settings.autocorrect ? 'on' : 'off');
   input.setAttribute('enterkeyhint', live ? 'enter' : 'send');
   // short enough for one line in the half-width box (a wrapped placeholder makes the box, and the page, taller)
   input.placeholder = t(live ? 'input.placeholder.live' : 'input.placeholder.buffer');
+  updateLayout();
 }
 
 function autosize() {
@@ -1227,6 +1140,7 @@ setInterval(() => {
 /** Empty the box after `sent` went to the Mac; the Mac keeps it, the phone must not send it again. */
 function clearSent(sent) {
   input.value = '';
+  updateLayout();
   live.reset();
   guard.cleared(sent);
   lastSeen = '';
@@ -1282,6 +1196,7 @@ function finishComposition(why) {
 }
 
 input.addEventListener('focus', updateLayout);
+input.addEventListener('input', updateLayout);
 input.addEventListener('blur', () => {
   updateLayout();
   inputLog.add('blur', { len: input.value.length });
@@ -1398,6 +1313,7 @@ function sendBuffered() {
 // While the input method is composing, the characters picked are only in the box once it has committed them: wait for
 // that (SOFA-6). Before, the button sent the marked Zhuyin (ㄋㄧˇ) and lost the character.
 tap(sendBtn, () => {
+  if (settings.mode === 'live') { sendKey('enter'); haptic(); return; }   // the keyboard stays up
   const composing = live.composing;
   if (document.activeElement === input) input.blur();
   if (composing) closeComposition(() => { sendBuffered(); guard.forget(); }, 'send');
@@ -1408,7 +1324,7 @@ tap(sendBtn, () => {
 // iOS's own space-bar cursor only moves the cursor inside the phone's box, which the Mac never sees: this pad moves the
 // Mac's text cursor with arrow keys instead (js/caret.js). Starting it ends the typed piece first (commitLive), like
 // any other key. Each press is one unacked `caret` message (at most 30 a second; the Mac only takes ←→↑↓ with ⇧ / ⌥).
-// SOFA-8: one element, put by renderRows() into the row that has the `x:caret` cell (by default the input row, ⏎ to its right).
+// SOFA-8: one element; SOFA-14: put by renderQuick() where its item is in the shortcut row.
 const caretPadEl = document.createElement('div');
 caretPadEl.id = 'caretPad';
 caretPadEl.className = 'caret-pad';
@@ -1471,9 +1387,10 @@ for (const type of ['touchmove', 'touchend', 'touchcancel']) {
   }, { capture: true, passive: false });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { caretTouch = null; caretPad.end(); } });
-renderRows();
-if (layout.migrated === 'kept') note(() => t('note.migrated.kept'), 9000);
-else if (layout.migrated === 'default') note(() => t('note.migrated.default'), 7000);
+renderQuick();
+// 4.5.x → 5.0, said once: what happened to the rows (js/quick.js fromV45; 4.5's saved data stays as it was)
+if (quick.migrated === 'kept') note(() => t('note.migrated.quick.kept'), 10000);
+else if (quick.migrated === 'default') note(() => t('note.migrated.quick.default'), 9000);
 
 let discardArmed = 0;
 stripButton(modeBtn, { onTap: () => {
@@ -1504,16 +1421,12 @@ stripButton(modeBtn, { onTap: () => {
 // ---------- settings sheet ----------
 const settingsSheet = $('settingsSheet');
 const sliders = { sens: 'sensOut', accel: 'accelOut', scroll: 'scrollOut' };
-const toggles = ['reverse', 'lefty', 'longPress', 'threeFinger', 'pinch', 'navFlick', 'hapticsOn', 'autocorrect', 'enterAfter', 'sidePanel'];
+const toggles = ['reverse', 'lefty', 'longPress', 'threeFinger', 'pinch', 'navFlick', 'hapticsOn', 'autocorrect', 'enterAfter'];
 
 function applyAll() {
   applyGestureSettings();
   applyTypingSettings();
   appEl.classList.toggle('lefty', !!settings.lefty);
-  appEl.classList.toggle('side-closed', !settings.sidePanel);
-  $('sideClose').textContent = settings.lefty ? '›' : '‹';   // points the way the panel goes
-  $('fabSide').textContent = settings.lefty ? '‹' : '›';
-  updateKeysHint();
 }
 
 $('settingsBtn').addEventListener('click', () => {
@@ -1569,13 +1482,13 @@ function relabel() {
   renderLock();
   applyTypingSettings();
   caretPadEl.setAttribute('aria-label', t('caret.aria'));
-  renderRows();
+  renderQuick();
   renderKeyOptions();
   renderImportReplace();
+  renderRtt();
   if (pairMsgText) pairMsg.textContent = pairMsgText();
-  if (!panel.hidden) renderPanel();
-  if (!rowSheet.hidden) renderRowEditor();
-  if (!editorSheet.hidden) renderCustomList();
+  if (!quickSheet.hidden) renderQuickEditor();
+  if (!qfSheet.hidden) renderQuickForm();
   if ($('inputLogBox').open) renderInputLog();
   renderPrefs();
 }

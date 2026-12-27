@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SofaPad 5.0 — remote layout (design mock)</title>
+<!-- SOFA-14 design mock: a static page, no script talks to a Mac. ?view=main|kbd|land|list|form -->
+<style>
+:root {
+  --bg: #000;
+  --surface: #1c1c1f;
+  --surface-hi: #26262a;
+  --btn: #2c2c30;
+  --btn-active: #3a3a40;
+  --line: rgba(255,255,255,.08);
+  --text: #f2f2f4;
+  --muted: #9a9aa2;
+  --accent: #4f8cff;
+  --ok: #3ecf8e;
+  --bad: #ff5d5d;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 15px/1.35 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif; overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; background: var(--btn); }
+.view { position: fixed; inset: 0; display: none; flex-direction: column;
+  padding: env(safe-area-inset-top, 0) 16px env(safe-area-inset-bottom, 0); }
+.view.on { display: flex; }
+
+/* top bar: the Mac's name is the status and the reconnect button; ⚙︎ on the right. Nothing else. */
+.bar { display: flex; align-items: center; height: 48px; gap: 8px; }
+.mac { display: flex; align-items: center; gap: 8px; background: none; padding: 6px 2px; font-size: 16px; font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+.spacer { flex: 1; }
+.round-s { width: 36px; height: 36px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; }
+.round-s svg { width: 18px; height: 18px; }
+
+/* the touch surface: one big rounded area, no grid, one faint line of help that goes after the first touch */
+.surface { position: relative; flex: 1; min-height: 140px; border-radius: 34px;
+  background: radial-gradient(120% 80% at 50% 0%, #26262b 0%, var(--surface) 60%);
+  box-shadow: inset 0 0 0 1px var(--line); margin-top: 4px; overflow: hidden; }
+.surface .hint { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; color: #6e6e76; font-size: 12.5px; letter-spacing: .02em; }
+.surface .rail { position: absolute; top: 22px; bottom: 22px; right: 10px; width: 6px; border-radius: 3px; background: rgba(255,255,255,.07); }
+.surface .lockbadge { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--accent);
+  background: rgba(79,140,255,.14); padding: 4px 10px; border-radius: 999px; display: none; }
+
+/* the four round buttons (Apple TV remote's circles as a layout idea only; own glyphs) */
+.circles { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; margin: 22px 0 6px; }
+.circle { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 600; }
+.circle svg { width: 24px; height: 24px; }
+.circle.on { background: var(--accent); }
+.caps { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; color: var(--muted); font-size: 11.5px; margin-bottom: 18px; }
+
+/* the shortcut row: Ray's own, one tap each; swipe for more; ✎ at the end */
+.quick { display: flex; gap: 8px; overflow: hidden; padding-bottom: 14px; }
+.pill { flex: none; height: 48px; padding: 0 14px; border-radius: 16px; background: var(--surface-hi); display: flex; flex-direction: column;
+  align-items: flex-start; justify-content: center; line-height: 1.1; }
+.pill b { font-size: 14px; font-weight: 600; }
+.pill i { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.quick-row { display: flex; gap: 8px; align-items: stretch; padding-bottom: 14px; }
+.quick-row .quick { flex: 1; min-width: 0; padding-bottom: 0; -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+/* ✎ 編輯: fixed at the row's end, outside the part that scrolls (same as the page) */
+.edit-btn { flex: none; height: 48px; padding: 0 14px; border-radius: 16px; border: 1.5px solid var(--surface-hi); background: transparent;
+  color: var(--accent-text, #9cc2ff); font-weight: 700; font-size: 14px; display: flex; align-items: center; white-space: nowrap; }
+.land .edit-btn { width: 100%; justify-content: center; height: 40px; margin-top: 8px; }
+.quick-label { display: flex; align-items: baseline; justify-content: space-between; color: var(--muted); font-size: 12px; margin: 0 2px 8px; }
+
+/* keyboard open: the box with the shortcut row right above the iOS keyboard */
+.typebar { display: flex; gap: 8px; align-items: center; margin: 10px 0 8px; }
+.typebox { flex: 1; height: 44px; border-radius: 22px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); padding: 0 16px;
+  display: flex; align-items: center; color: var(--text); }
+.typebox .caret { width: 2px; height: 20px; background: var(--accent); margin-left: 2px; }
+.send { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
+.kbd { height: 336px; background: #2b2b2f; border-radius: 0; margin: 0 -16px; display: grid; place-items: center; color: #77777f; font-size: 13px; flex: none; }
+.minirow { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.minirow .circle { width: 44px; height: 44px; font-size: 13px; }
+.minirow .circle svg { width: 18px; height: 18px; }
+
+/* landscape: surface on the right, a narrow column of the same buttons on the left */
+.view.land { flex-direction: row; padding: 0 0 0 0; }
+.land .col { width: 290px; padding: 10px 14px 10px 50px; display: flex; flex-direction: column; }
+.land .surface { margin: 10px 50px 14px 0; }
+.land .circles { margin: 12px 0 4px; }
+.land .circle { width: 54px; height: 54px; }
+.land .caps { margin-bottom: 12px; }
+.land .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.land .grid .pill { width: 100%; height: 44px; }
+
+/* the editor: a sheet over the page */
+.sheet { position: fixed; inset: 0; display: none; flex-direction: column; background: rgba(0,0,0,.55); }
+.sheet.on { display: flex; }
+.card { margin-top: auto; background: #161618; border-radius: 28px 28px 0 0; padding: 10px 16px 30px; min-height: 86%; display: flex; flex-direction: column; }
+.grab { width: 38px; height: 5px; border-radius: 3px; background: #3a3a40; margin: 0 auto 12px; }
+.head { display: flex; align-items: center; margin-bottom: 6px; }
+.head h2 { font-size: 20px; margin: 0; }
+.chip { padding: 7px 14px; border-radius: 999px; background: rgba(79,140,255,.16); color: #cfe0ff; font-size: 14px; }
+.sub { color: var(--muted); font-size: 13px; margin: 2px 0 14px; }
+.list { list-style: none; padding: 0; margin: 0; border-radius: 18px; overflow: hidden; background: var(--surface); }
+.list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.list li:last-child { border-bottom: 0; }
+.list .drag { color: #5d5d65; font-size: 18px; width: 18px; }
+.list .what { flex: 1; min-width: 0; }
+.list .what b { display: block; font-size: 15px; font-weight: 600; }
+.list .what i { font-style: normal; color: var(--muted); font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.tag { font-size: 11px; color: var(--muted); border: 1px solid #3a3a40; border-radius: 6px; padding: 1px 6px; }
+.del { width: 22px; height: 22px; border-radius: 50%; background: #3a2224; color: var(--bad); display: grid; place-items: center; font-size: 15px; }
+.add { margin-top: 12px; height: 48px; border-radius: 16px; background: var(--surface); color: #cfe0ff; font-size: 15px; font-weight: 600; }
+.foot { display: flex; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 13px; justify-content: center; }
+.foot span { padding: 4px 8px; }
+
+.field { background: var(--surface); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
+.field label { display: block; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.field .val { font-size: 16px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+.seg span { text-align: center; padding: 8px 0; border-radius: 9px; font-size: 14px; color: var(--muted); }
+.seg span.on { background: var(--btn-active); color: var(--text); font-weight: 600; }
+.mods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 10px; }
+.mods span { height: 44px; border-radius: 12px; background: var(--btn); display: grid; place-items: center; font-size: 18px; }
+.mods span.on { background: var(--accent); }
+.keys { display: flex; gap: 8px; flex-wrap: wrap; }
+.keys span { min-width: 44px; height: 38px; padding: 0 10px; border-radius: 10px; background: var(--btn); display: grid; place-items: center; font-size: 14px; }
+.keys span.on { background: var(--accent); }
+.preview { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 14px; color: var(--muted); font-size: 13px; }
+.preview .pill { background: var(--surface-hi); }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+.btns button { height: 50px; border-radius: 16px; font-size: 16px; font-weight: 600; }
+.btns .primary { background: var(--accent); }
+.btns .danger { background: #2a1a1c; color: var(--bad); }
+.textval { font-size: 16px; min-height: 48px; }
+.check { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 15px; }
+.toggle { width: 44px; height: 26px; border-radius: 13px; background: var(--ok); position: relative; margin-left: auto; }
+.toggle::after { content: ''; position: absolute; right: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- own simple glyphs -->
+    <symbol id="g-gear" viewBox="0 0 24 24"><path d="M12 3.2l1.6.3.5 2.2 1.5.7 1.9-1.2 2.3 2.3-1.2 1.9.7 1.5 2.2.5v3.2l-2.2.5-.7 1.5 1.2 1.9-2.3 2.3-1.9-1.2-1.5.7-.5 2.2h-3.2l-.5-2.2-1.5-.7-1.9 1.2-2.3-2.3 1.2-1.9-.7-1.5-2.2-.5v-3.2l2.2-.5.7-1.5-1.2-1.9 2.3-2.3 1.9 1.2 1.5-.7.5-2.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="g-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="g-kbd" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M18 10h0M7.5 14h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="g-send" viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="g-down" viewBox="0 0 24 24"><path d="M6 9.5 12 15l6-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="g-move" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16M9 7l3-3 3 3M9 17l3 3 3-3M7 9l-3 3 3 3M17 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- 1. portrait, main -->
+<div class="view" id="main">
+  <div class="bar">
+    <button class="mac"><span class="dot"></span>Mac mini</button>
+    <span class="spacer"></span>
+    <button class="round-s" aria-label="設定"><svg><use href="#g-gear"/></svg></button>
+  </div>
+  <div class="surface">
+    <div class="rail"></div>
+    <div class="hint">滑動移動 · 點一下按左鍵 · 雙指捲動</div>
+  </div>
+  <div class="circles">
+    <button class="circle">左</button>
+    <button class="circle">右</button>
+    <button class="circle"><svg><use href="#g-lock"/></svg></button>
+    <button class="circle"><svg><use href="#g-kbd"/></svg></button>
+  </div>
+  <div class="caps"><span>左鍵</span><span>右鍵</span><span>拖曳鎖定</span><span>打字・聽寫</span></div>
+  <div class="quick-row">
+    <div class="quick">
+      <div class="pill"><b>送出</b><i>⏎</i></div>
+      <div class="pill"><b>換行</b><i>⇧⏎</i></div>
+      <div class="pill"><b>停止</b><i>esc</i></div>
+      <div class="pill"><b>中斷</b><i>⌃C</i></div>
+      <div class="pill"><b>繼續</b><i>「繼續」⏎</i></div>
+    </div>
+    <button class="edit-btn">✎ 編輯</button>
+  </div>
+</div>
+
+<!-- 2. portrait, keyboard open -->
+<div class="view" id="kbd">
+  <div class="bar">
+    <button class="mac"><span class="dot"></span>Mac mini</button>
+    <span class="spacer"></span>
+    <button class="round-s" aria-label="收起鍵盤"><svg><use href="#g-down"/></svg></button>
+  </div>
+  <div class="surface" style="min-height:0">
+    <div class="rail"></div>
+  </div>
+  <div class="typebar">
+    <div class="typebox">幫我把這段改短<span class="caret"></span></div>
+    <button class="send" aria-label="送出"><svg width="20" height="20"><use href="#g-send"/></svg></button>
+  </div>
+  <div class="quick-row" style="padding-bottom:8px">
+    <div class="quick">
+      <div class="pill" style="height:40px"><b>送出</b></div>
+      <div class="pill" style="height:40px"><b>換行</b></div>
+      <div class="pill" style="height:40px"><b>停止</b></div>
+      <div class="pill" style="height:40px"><b>中斷</b></div>
+      <div class="pill" style="height:40px"><b>繼續</b></div>
+    </div>
+    <button class="edit-btn" style="height:40px">✎ 編輯</button>
+  </div>
+  <div class="kbd">iOS 鍵盤（含聽寫鍵）</div>
+</div>
+
+<!-- 3. landscape -->
+<div class="view land" id="land">
+  <div class="col">
+    <div class="bar">
+      <button class="mac"><span class="dot"></span>Mac mini</button>
+      <span class="spacer"></span>
+      <button class="round-s"><svg><use href="#g-gear"/></svg></button>
+    </div>
+    <div class="circles">
+      <button class="circle">左</button>
+      <button class="circle">右</button>
+      <button class="circle"><svg><use href="#g-lock"/></svg></button>
+      <button class="circle"><svg><use href="#g-kbd"/></svg></button>
+    </div>
+    <div class="caps"><span>左鍵</span><span>右鍵</span><span>鎖定</span><span>打字</span></div>
+    <div class="grid">
+      <div class="pill"><b>送出</b><i>⏎</i></div>
+      <div class="pill"><b>換行</b><i>⇧⏎</i></div>
+      <div class="pill"><b>停止</b><i>esc</i></div>
+      <div class="pill"><b>中斷</b><i>⌃C</i></div>
+      <div class="pill"><b>繼續</b><i>「繼續」⏎</i></div>
+      <div class="pill"><b>/指令</b><i>/</i></div>
+    </div>
+    <button class="edit-btn">✎ 編輯</button>
+  </div>
+  <div class="surface"><div class="rail"></div><div class="hint">滑動移動 · 點一下按左鍵 · 雙指捲動</div></div>
+</div>
+
+<!-- 4. shortcut editor: the list -->
+<div class="view" id="list">
+  <div class="bar"><button class="mac"><span class="dot"></span>Mac mini</button><span class="spacer"></span></div>
+  <div class="surface"></div>
+  <div class="sheet on">
+    <div class="card">
+      <div class="grab"></div>
+      <div class="head"><h2>快捷鍵</h2><span class="spacer"></span><span class="chip">完成</span></div>
+      <p class="sub">按住 ≡ 拖曳排序；點一列修改。存在這支手機上。</p>
+      <ul class="list">
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>送出</b><i>⏎</i></span><span class="tag">按鍵</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>換行</b><i>⇧⏎</i></span><span class="tag">按鍵</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>停止</b><i>esc</i></span><span class="tag">按鍵</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>中斷</b><i>⌃C</i></span><span class="tag">按鍵</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>繼續</b><i>「繼續」→ ⏎</i></span><span class="tag">文字 ⏎</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>/指令</b><i>「/」</i></span><span class="tag">文字</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>上一則</b><i>↑</i></span><span class="tag">按鍵</span></li>
+        <li><span class="drag">≡</span><span class="del">−</span><span class="what"><b>解釋這段</b><i>「請用三句話解釋上面的內容」→ ⏎</i></span><span class="tag">文字 ⏎</span></li>
+      </ul>
+      <button class="add">＋ 新增快捷鍵</button>
+      <div class="foot"><span>匯入／匯出</span><span>·</span><span>恢復預設</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 5. shortcut editor: one shortcut -->
+<div class="view" id="form">
+  <div class="bar"><button class="mac"><span class="dot"></span>Mac mini</button><span class="spacer"></span></div>
+  <div class="surface"></div>
+  <div class="sheet on">
+    <div class="card">
+      <div class="grab"></div>
+      <div class="head"><span class="chip" style="background:none;color:var(--muted);padding-left:0">取消</span><span class="spacer"></span><h2 style="font-size:17px">修改快捷鍵</h2><span class="spacer"></span><span class="chip" style="background:var(--accent);color:#fff">儲存</span></div>
+      <div class="field" style="margin-top:12px"><label>名稱</label><div class="val">解釋這段</div></div>
+      <div class="seg" style="grid-template-columns:1fr 1fr"><span>按鍵組合</span><span class="on">文字</span></div>
+      <div class="field"><label>要送出的文字</label><div class="textval">請用三句話解釋上面的內容</div></div>
+      <div class="field check">打完再按 ⏎（直接送出）<span class="toggle"></span></div>
+      <div class="preview"><span>按一下會：打出這段字，再按 ⏎</span><span class="pill" style="height:40px"><b>解釋這段</b></span></div>
+      <div class="btns" style="grid-template-columns:1fr"><button class="danger">刪除這個快捷鍵</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- 6. shortcut editor: a key combination -->
+<div class="view" id="formk">
+  <div class="bar"><button class="mac"><span class="dot"></span>Mac mini</button><span class="spacer"></span></div>
+  <div class="surface"></div>
+  <div class="sheet on">
+    <div class="card">
+      <div class="grab"></div>
+      <div class="head"><span class="chip" style="background:none;color:var(--muted);padding-left:0">取消</span><span class="spacer"></span><h2 style="font-size:17px">新增快捷鍵</h2><span class="spacer"></span><span class="chip" style="background:var(--accent);color:#fff">儲存</span></div>
+      <div class="field" style="margin-top:12px"><label>名稱</label><div class="val">送出（Slack）</div></div>
+      <div class="seg" style="grid-template-columns:1fr 1fr"><span class="on">按鍵組合</span><span>文字</span></div>
+      <div class="field" style="padding-top:10px">
+        <label>修飾鍵（可多選）</label>
+        <div class="mods"><span>⌃</span><span>⌥</span><span>⇧</span><span class="on">⌘</span></div>
+        <label>按鍵</label>
+        <div class="keys"><span class="on">⏎</span><span>esc</span><span>tab</span><span>space</span><span>⌫</span><span>←</span><span>↑</span><span>↓</span><span>→</span><span>A–Z</span><span>0–9</span><span>F1–F12</span><span>符號</span></div>
+      </div>
+      <div class="preview"><span>按一下會：在 Mac 按 ⌘⏎</span><span class="pill" style="height:40px"><b>送出（Slack）</b></span></div>
+      
+    </div>
+  </div>
+</div>
+
+<script>
+  const v = new URLSearchParams(location.search).get('view') || 'main';
+  document.getElementById(v).classList.add('on');
+</script>
+</body>
+</html>

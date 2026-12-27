@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var root = document.documentElement;
-  var BAR = { light: '#f2f3f5', dark: '#0e1013' };   // --bg of each theme in style.css
+  var BAR = { light: '#f2f3f5', dark: '#000000' };   // --bg of each theme in style.css
   var THEMES = ['system', 'light', 'dark'];
   var LANGS = ['auto', 'en', 'zh'];
 

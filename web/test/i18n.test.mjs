@@ -67,7 +67,8 @@ test('the markup has no text of its own: every word comes from a data-i18n key t
   const html = readFileSync(join(WEB, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
   const body = html.slice(html.indexOf('<body>'));
   const keys = [...body.matchAll(/data-i18n(?:-aria|-title|-placeholder)?="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(keys.length > 90, `only ${keys.length} keys in the markup`);
+  // a floor against a markup that lost its keys; 5.0's page has fewer controls on purpose (SOFA-14: 90 keys, 4.5.2: 120+)
+  assert.ok(keys.length >= 80, `only ${keys.length} keys in the markup`);
   for (const k of keys) assert.ok(k in en && k in zh, `missing key ${k}`);
   assert.ok(!CJK.test(html), 'Chinese in index.html');
   // text between tags: symbols only (⚙︎ ✕ ‹ › ⛶ ⌘ ⇵), and "Aa", the keyboard button's glyph
@@ -94,7 +95,7 @@ test('the code holds no Chinese text outside comments (it is all in lang/zh.js)'
 });
 
 test('every key the code asks for exists (t(\'…\') with a fixed key)', () => {
-  for (const f of ['app.js', 'keyrow.js', 'shortcuts.js']) {
+  for (const f of ['app.js', 'keyrow.js', 'shortcuts.js', 'quick.js']) {
     const src = readFileSync(join(WEB, 'js', f), 'utf8');
     for (const m of src.matchAll(/\bt\('([\w.]+)'/g)) assert.ok(m[1] in en, `${f}: ${m[1]}`);
   }
@@ -161,7 +162,7 @@ test('translate(): fills text, aria-label, title and placeholder from the keys',
 function boot({ languages = ['en-US'], systemDark = false, stored = {}, storageThrows = false } = {}) {
   const attrs = {};
   const classes = new Set();
-  const metas = { 'theme-color': { content: '#0e1013' }, 'apple-mobile-web-app-status-bar-style': { content: 'black-translucent' } };
+  const metas = { 'theme-color': { content: '#000000' }, 'apple-mobile-web-app-status-bar-style': { content: 'black-translucent' } };
   for (const m of Object.values(metas)) m.setAttribute = function (k, v) { this[k] = v; };
   const listeners = [];
   const data = new Map(Object.entries(stored).map(([k, v]) => ['pkm.' + k, v]));
@@ -206,7 +207,7 @@ test('boot.js: the theme before the first frame — the saved one, else the syst
   assert.equal(light.metas['apple-mobile-web-app-status-bar-style'].content, 'default');
   const dark = boot({ systemDark: true });
   assert.equal(dark.attrs['data-theme'], 'dark');
-  assert.equal(dark.metas['theme-color'].content, '#0e1013');
+  assert.equal(dark.metas['theme-color'].content, '#000000');
   assert.equal(dark.metas['apple-mobile-web-app-status-bar-style'].content, 'black-translucent');
   assert.equal(boot({ systemDark: true, stored: { theme: 'light' } }).attrs['data-theme'], 'light');
   assert.equal(boot({ systemDark: false, stored: { theme: 'dark' } }).attrs['data-theme'], 'dark');

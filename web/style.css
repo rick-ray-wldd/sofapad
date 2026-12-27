@@ -42,16 +42,16 @@
   --gap: 8px;
   --vvh: 100dvh;
   --vvtop: 0px;
-  --side-w: clamp(260px, 36vw, 300px);   /* landscape side panel, without the safe area (SOFA-8, D-48) */
+  --side-w: clamp(250px, 34vw, 290px);   /* landscape column, without the safe area (SOFA-14) */
 }
 :root[data-theme="dark"] {
-  --bg: #0e1013;
-  --panel: #171a1f;
-  --pad: #1c2027;
-  --pad-line: #262b34;
+  --bg: #000000;
+  --panel: #161618;
+  --pad: #1c1c1f;
+  --pad-line: #2a2a2e;
   --pad-edge: transparent;
-  --key: #252a32;
-  --key-active: #3a4352;
+  --key: #2c2c30;
+  --key-active: #3e3e45;
   --text: #e9ecf1;
   --muted: #9aa3b2;
   --accent: #4f8cff;
@@ -124,91 +124,97 @@ button:active, button.active { background: var(--key-active); }
 /* Keyboard up: it covers the home-indicator strip, so the bottom safe area is wasted space (I-13, S-101). */
 #app.kbd { padding-bottom: 0; }
 
-/* ---------- top bar ---------- */
+/* ---------- top bar: the Mac's name (status, tap = reconnect) and ⚙︎; ⌄ instead of ⚙︎ while typing ---------- */
 .bar {
   display: flex;
   align-items: center;
   gap: var(--gap);
-  padding: 6px 10px;
-  min-height: 44px;
+  padding: 4px 14px;
+  min-height: 48px;
 }
 .status {
   display: flex;
   align-items: center;
   gap: 8px;
   background: transparent;
-  padding: 6px 4px;
+  padding: 6px 2px;
   min-width: 0;
   flex: 1;
   text-align: left;
+  font-size: 16px;
+  font-weight: 600;
 }
 .status #host { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: none; display: inline-block; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); flex: none; display: inline-block; }
 .dot.connecting { background: var(--warn); }
 .dot.ready { background: var(--ok); }
-.rtt { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+/* the delay is in ⚙︎; up here only when it is slow enough to feel (over 150 ms) */
+.rtt { display: none; color: var(--warn-ink); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500; }
+.rtt.slow { display: inline; }
+.round-s { width: 38px; height: 38px; border-radius: 50%; background: var(--key); display: grid; place-items: center; flex: none; padding: 0; }
+.round-s svg { width: 19px; height: 19px; }
+.kbd-only { display: none; }
+#app.typing .kbd-only { display: grid; }
+#app.typing #settingsBtn { display: none; }
 .chip { padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--accent-soft); color: var(--accent-text); }
-.icon-btn { width: 40px; height: 36px; font-size: 18px; background: transparent; }
+.chip.solid { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.chip.ghost { background: transparent; color: var(--muted); padding-left: 2px; }
 
 .banner {
-  margin: 0 10px 6px;
+  margin: 0 14px 6px;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--warn-soft);
   color: var(--warn-text);
   font-size: 13px;
 }
 .banner.bad { background: var(--bad-soft); color: var(--bad-text); }
 
-/* ---------- workspace: portrait = pad on top, controls below ---------- */
+/* ---------- workspace: portrait = the touch surface, then the controls ---------- */
 .workspace {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
-  padding: 0 10px 8px;
+  gap: 0;
+  padding: 0 14px 8px;
 }
 #app.kbd .workspace { padding-bottom: 6px; }
 
+/* the touch surface: one big rounded area, no grid */
 .pad {
   position: relative;
   flex: 1;
   min-height: 120px;
-  border-radius: var(--radius);
-  background:
-    linear-gradient(var(--pad-line) 1px, transparent 1px) 0 0 / 28px 28px,
-    linear-gradient(90deg, var(--pad-line) 1px, transparent 1px) 0 0 / 28px 28px,
-    var(--pad);
+  border-radius: 32px;
+  background: var(--pad);
   outline: 1px solid var(--pad-edge);   /* the white pad on the light page */
   outline-offset: -1px;
+  box-shadow: inset 0 0 0 1px var(--pad-line);
   touch-action: none;
   overflow: hidden;
 }
 .pad.touching { box-shadow: inset 0 0 0 2px var(--accent-soft); }
 .pad.dragging { box-shadow: inset 0 0 0 3px var(--accent); }
+/* one line of help at the bottom; it goes at the first touch (the full list is in ⚙︎ → Gestures) */
 .pad-hint {
   position: absolute;
-  inset: 0;
-  right: 56px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+  left: 16px;
+  right: 48px;
+  bottom: 14px;
+  margin: 0;
   text-align: center;
-  padding: 0 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   pointer-events: none;
-  opacity: 0.85;
   transition: opacity 0.4s;
 }
-.pad-hint p { margin: 3px 0; }
 .pad-hint.faded { opacity: 0; }
 .badge {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--accent-fill);
@@ -228,60 +234,68 @@ button:active, button.active { background: var(--key-active); }
   font-size: 15px;
   pointer-events: none;
   white-space: nowrap;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   z-index: 4;
 }
-
+/* one-thumb scroll strip: a thin rail at the edge, a 40 px wide touch target */
 .strip {
   position: absolute;
-  top: 8px;
-  bottom: 8px;
-  right: 8px;
-  width: 44px;
-  border-radius: 12px;
-  background: var(--strip);
+  top: 18px;
+  bottom: 18px;
+  right: 2px;
+  width: 40px;
   display: flex;
-  align-items: center;
   justify-content: center;
-  color: var(--muted);
   touch-action: none;
 }
-.strip.active { background: var(--accent-soft); }
+.strip span { width: 6px; border-radius: 3px; background: var(--strip); }
+.strip.active span { background: var(--accent); width: 8px; }
+.lefty .strip { right: auto; left: 2px; }
+.lefty .pad-hint { left: 48px; right: 16px; }
 
-/* ---------- floating buttons on the pad ---------- */
-.fab { position: absolute; display: none; gap: 8px; z-index: 3; }
-.fab button {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--float);
-  box-shadow: var(--float-shadow);
+.controls { display: flex; flex-direction: column; flex: none; min-height: 0; }
+
+/* the four round buttons */
+.circles { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; margin: 18px 0 14px; }
+.circle-cell { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; }
+.circle {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
   font-size: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-weight: 600;
   touch-action: none;
+  padding: 0;
 }
-.fab button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
-.fab .fab-status { background: var(--float-dim); }
-.fab .fab-landscape { display: none; }
+.circle svg { width: 25px; height: 25px; }
+.circle.lock .g-unlock { display: none; }
+.circle.lock[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
+.circle.lock[aria-pressed="true"] .g-lock { display: none; }
+.circle.lock[aria-pressed="true"] .g-unlock { display: block; }
+#app.typing #btnKeyboard { background: var(--accent-fill); color: var(--on-accent); }
+.cap { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 
-.controls { display: flex; flex-direction: column; gap: var(--gap); flex: none; }
-
-.buttons { display: grid; grid-template-columns: 1fr 0.8fr 1fr; gap: var(--gap); }
-.mbtn { height: 58px; font-size: 16px; font-weight: 600; touch-action: none; }
-.mbtn.lock { font-size: 14px; font-weight: 500; color: var(--muted); }
-.mbtn.lock[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
-
-.typing { display: flex; gap: var(--gap); }
+/* typing: 即時／整段, the box, ⏎ / 送出 (only while the box has focus). Hidden the screen-reader way, not with
+   display: none, so the box can still take focus (the keyboard button, the tests, iOS's own focus) and then shows. */
+.controls { position: relative; }
+.typebar { display: flex; gap: 8px; align-items: flex-end; position: absolute; left: 0; bottom: 0; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
+#app.typing .typebar, #app.draft .typebar { position: static; width: auto; height: auto; overflow: visible; clip-path: none; opacity: 1; pointer-events: auto; margin: 10px 0 8px; }
+#app.typing .circles { display: none; }
+.typebar .mode { height: 44px; padding: 0 12px; border-radius: 22px; flex: none; }
 #input {
   flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
-  max-height: 110px;
+  max-height: 88px;
   resize: none;
   border: 1px solid var(--field-line);
-  border-radius: 12px;
-  padding: 11px 12px;
+  border-radius: 22px;
+  padding: 11px 16px;
   background: var(--field);
   color: var(--text);
   font: inherit;
@@ -290,29 +304,65 @@ button:active, button.active { background: var(--key-active); }
   user-select: text;
 }
 #input:focus { outline: none; border-color: var(--accent); }
+/* Live: one line while typing (it scrolls); the text is on the Mac already (SOFA-8). 整段 keeps room for the draft. */
+#app:not(.buffer) #input { max-height: 44px; }
 ::placeholder { color: var(--muted); opacity: 1; }
-.send { padding: 0 16px; background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.send {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  padding: 0 12px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 18px;
+}
+#app.buffer .send { font-size: 15px; }
 
-/* The input row's cells (SOFA-8): half the row, next to the box. Not a scroller: inside one, the cursor pad's drags
-   came in late and bunched, and a flick no longer jumped words (D-49). Too many cells get narrower instead (≤ 6). */
-.cells {
-  flex: 0 0 calc(50% - var(--gap) / 2);
+/* the shortcut row: scrolls sideways; ✎ stays in sight at its end */
+.quick-wrap { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.quick {
+  flex: 1;
   min-width: 0;
   display: flex;
-  gap: 6px;
-  overflow: clip;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
-.cells:empty { display: none; }
-.cells button { flex: 0 1 48px; min-width: 34px; min-height: 44px; padding: 0 4px; font-size: 17px; }
-.cells .caret-select { font-size: 14px; }
-.cells .mod.armed, .side-cells .mod.armed { background: var(--accent-fill); color: var(--on-accent); }
+.quick::-webkit-scrollbar { display: none; }
+.quick > button, .quick-edit {
+  flex: none;
+  height: 50px;
+  min-width: 52px;
+  padding: 0 14px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.15;
+}
+.quick > button b { font-size: 14px; font-weight: 600; white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.quick > button i { font-style: normal; font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; max-width: 10em; overflow: hidden; text-overflow: ellipsis;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.quick > button.mod.armed { background: var(--accent-fill); color: var(--on-accent); }
+.quick > button.mod.armed i { color: var(--on-accent); }
+.quick > button.caret-select[aria-pressed="true"] { background: var(--warn); color: var(--on-warn); }
+.quick > button.caret-select[aria-pressed="true"] i { color: var(--on-warn); }
+.quick-edit { align-items: center; background: transparent; color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--field-line); font-size: 14px; font-weight: 600; white-space: nowrap; }
+#app.typing .quick > button, #app.typing .quick-edit { height: 42px; }
+#app.typing .quick > button i { display: none; }
 
-/* Cursor pad (SOFA-6): a cell, by default in the input row (no height taken from the trackpad, I-13); drags may
-   leave it. It takes what its row leaves over. */
+/* Cursor pad (SOFA-6): an item of the row; drags may leave it */
 .caret-pad {
-  flex: 1 0 76px;
-  min-height: 44px;
-  border-radius: 12px;
+  flex: none;
+  width: 124px;
+  height: 50px;
+  border-radius: 16px;
   background: var(--key);
   color: var(--muted);
   display: flex;
@@ -324,180 +374,70 @@ button:active, button.active { background: var(--key-active); }
   user-select: none;
   -webkit-touch-callout: none;
 }
+#app.typing .caret-pad { height: 42px; }
 .caret-pad.active { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent); }
 .caret-pad.active.selecting { background: var(--warn-soft); color: var(--warn-text); box-shadow: inset 0 0 0 1px var(--warn); }
-.controls .caret-select[aria-pressed="true"] { background: var(--warn); color: var(--on-warn); }
-.keys .caret-pad { flex: none; width: 116px; min-height: 42px; height: 42px; }
-
-.keys {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 2px;
-  touch-action: pan-x;
-}
-.keys::-webkit-scrollbar { display: none; }
-.keys button { flex: none; min-width: 46px; height: 42px; padding: 0 10px; font-size: 15px; }
-.keys .mod.armed { background: var(--accent-fill); color: var(--on-accent); }
-.keys .more { background: var(--accent-soft); color: var(--accent-text); }
-.keys .mode { border-radius: 10px; }
-/* The row scrolls sideways (swipes on a button scroll it; a key goes on release). ‹ › fades show more (I-19). */
-.keys-wrap { position: relative; min-width: 0; }
-.keys-wrap::before, .keys-wrap::after {
-  position: absolute;
-  top: 0;
-  bottom: 2px;
-  width: 36px;
-  display: flex;
-  align-items: center;
-  font-size: 24px;
-  font-weight: 600;
-  color: var(--text);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.keys-wrap::before { content: "‹"; left: 0; padding-left: 2px; justify-content: flex-start; background: linear-gradient(to right, var(--bg) 40%, transparent); }
-.keys-wrap::after { content: "›"; right: 0; padding-right: 2px; justify-content: flex-end; background: linear-gradient(to left, var(--bg) 40%, transparent); }
-.keys-wrap.more-left::before, .keys-wrap.more-right::after { opacity: 1; }
 .mac-status { white-space: pre-line; }
 .mac-status.bad { color: var(--warn-ink); }
 
-/* ---------- portrait while typing: give the pad back the space (D-14, I-13) ---------- */
-@media (orientation: portrait) {
-  #app.typing .bar, #app.typing .buttons, #app.typing .pad-hint { display: none; }
-  #app.typing #input { max-height: 66px; }
-  /* Live mode: one line while typing (it scrolls). The half-width box wraps after about 9 characters, and a second line
-     took the pad below I-13's 290 px with Safari's keyboard (285); the text is on the Mac anyway (SOFA-8). 整段 keeps
-     its two lines for editing the draft, as in 4.2. */
-  #app.typing:not(.buffer) #input { max-height: 44px; }
-  #app.typing .fab { display: flex; flex-direction: row; top: 8px; left: 8px; }
-  #app.typing.lefty .fab { left: auto; right: 8px; }
-  #app.typing .fab #fabKeyboard::before { content: "⌄"; }
-  #app.typing .fab #fabKeyboard { font-size: 0; }
-  #app.typing .fab #fabKeyboard::before { font-size: 20px; }
-  #app.typing .badge { top: 60px; }
-}
-
-/* ---------- landscape: trackpad + side panel (SOFA-8, D-48); collapsed: full-screen trackpad (D-16) ---------- */
-.side-head, .side-cells { display: none; }
+/* ---------- landscape: the same column on one side, the pad on the other (SOFA-14) ---------- */
 @media (orientation: landscape) {
-  #app { padding: 0; }
-  .bar { display: none; }
-  .workspace, #app.kbd .workspace { flex-direction: row; padding: 0; gap: 0; }
-  .pad { border-radius: 0; min-height: 0; outline: 0; }
-  .pad-hint { left: 24px; right: calc(max(8px, env(safe-area-inset-right)) + 56px); }
-  #app.lefty .pad-hint { right: 24px; left: calc(max(8px, env(safe-area-inset-left)) + 56px); }
-  #app.side-closed .pad-hint { left: 64px; right: 64px; }
-  .strip { right: max(8px, env(safe-area-inset-right)); top: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
-  .lefty .strip { right: auto; left: max(8px, env(safe-area-inset-left)); }
-  .badge { left: 50%; transform: translateX(-50%); }
-  .banner {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: 70%;
-    margin: 0;
-    z-index: 6;
-    pointer-events: none;
+  #app {
+    display: grid;
+    grid-template-columns: calc(var(--side-w) + max(10px, env(safe-area-inset-left))) 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "bar pad" "banner pad" "controls pad";
+    padding: 0;
   }
-  /* the side panel: right-handed on the left (where 4.2 had its buttons), 左手模式 on the right */
-  .controls {
-    order: -1;
-    flex: none;
-    width: calc(var(--side-w) + max(8px, env(safe-area-inset-left)) + 8px);
-    min-height: 0;
-    gap: 6px;
-    padding: 6px 8px max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-    background: var(--panel);
-    border-right: 1px solid var(--pad-line);
+  #app.lefty {
+    grid-template-columns: 1fr calc(var(--side-w) + max(10px, env(safe-area-inset-right)));
+    grid-template-areas: "pad bar" "pad banner" "pad controls";
   }
-  .lefty .controls {
-    order: 1;
-    width: calc(var(--side-w) + max(8px, env(safe-area-inset-right)) + 8px);
-    padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) 8px;
-    border-right: 0;
-    border-left: 1px solid var(--pad-line);
+  .workspace { display: contents; }
+  .bar { grid-area: bar; padding: 6px 10px 2px max(10px, env(safe-area-inset-left)); }
+  .lefty .bar { padding: 6px max(10px, env(safe-area-inset-right)) 2px 10px; }
+  .banner { grid-area: banner; margin: 0 10px 4px max(10px, env(safe-area-inset-left)); }
+  .lefty .banner { margin: 0 max(10px, env(safe-area-inset-right)) 4px 10px; }
+  .pad { grid-area: pad; margin: 8px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 4px; min-height: 0; }
+  .lefty .pad { margin: 8px 4px max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .controls { grid-area: controls; padding: 0 10px max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); overflow: hidden; }
+  .lefty .controls { padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 10px; }
+  .circles { margin: 6px 0 10px; }
+  .circle { width: 52px; height: 52px; }
+  .circle svg { width: 21px; height: 21px; }
+  .cap { font-size: 11px; }
+  #app.typing .typebar { margin: 4px 0 6px; }
+  .typebar .mode { padding: 0 10px; }
+  /* the row as a two-column grid that scrolls up and down; ✎ under it */
+  .quick-wrap { flex: 1; min-height: 0; flex-direction: column; gap: 6px; }
+  .quick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 46px;
+    align-content: start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
   }
-  .side-head { display: flex; align-items: center; gap: 6px; flex: none; }
-  .side-head button { width: 42px; height: 36px; border-radius: 10px; font-size: 16px; display: flex; align-items: center; justify-content: center; touch-action: none; }
-  .side-head button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
-  .side-head .fab-status { background: transparent; }
-  #sideKeyboard { font-weight: 600; font-size: 15px; }
-  #app.typing #sideKeyboard { background: var(--accent-fill); color: var(--on-accent); }
-  .buttons { display: none; }
-  .typing { flex: none; }
-  #input { max-height: 44px; padding: 10px; }
-  .cells button { padding: 0 8px; }
-  /* the key row and the side cells: one grid that scrolls up and down */
-  .key-area { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; touch-action: pan-y; scrollbar-width: none; }
-  .key-area::-webkit-scrollbar { display: none; }
-  .keys-wrap::before, .keys-wrap::after { display: none; }
-  .keys, .side-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; overflow: visible; padding: 0; touch-action: pan-y; }
-  .keys button, .side-cells button { min-width: 0; height: 40px; padding: 0 2px; font-size: 15px; white-space: nowrap; overflow: hidden; }
-  .keys .mode, .keys .more, .keys .caret-select, .side-cells .caret-select { grid-column: span 2; }
-  .keys .caret-pad, .side-cells .caret-pad { grid-column: span 2; width: auto; height: 40px; min-height: 40px; }
-  .keys .row-edit { display: none; }
-  .side-cells .row-edit { grid-column: span 2; color: var(--muted); }
-  /* floating buttons only when the panel is collapsed (and not typing: then the panel is back) */
-  #app.side-closed:not(.typing) .fab { display: flex; flex-direction: column; left: max(8px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); }
-  .fab .fab-landscape { display: flex; }
-  #app.side-closed.lefty:not(.typing) .fab { left: auto; right: max(8px, env(safe-area-inset-right)); }
-  #app.side-closed:not(.typing) .controls { display: none; }
+  .quick > button { width: 100%; height: 46px; min-width: 0; padding: 0 12px; border-radius: 14px; }
+  .quick .caret-pad { grid-column: span 2; width: auto; height: 46px; }
+  .quick-edit { width: 100%; height: 40px; flex: none; }
+  #app.typing .quick > button, #app.typing .caret-pad { height: 40px; }
+  #app.typing .quick { grid-auto-rows: 40px; }
+  #app.typing .bar { display: none; }
   #app.typing .pad-hint { display: none; }
 }
-#fabKeyboard { font-size: 15px; font-weight: 600; }
-.lefty .strip { right: auto; left: 8px; }
-.lefty .pad-hint { right: 0; left: 56px; }
-
-/* ---------- shortcut panel (covers the pad) ---------- */
-.panel {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  background: var(--overlay);
-  display: flex;
-  flex-direction: column;
-  border-radius: inherit;
-}
-.panel-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 6px 4px 12px;
-}
-.spacer { flex: 1; }
-.panel-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 10px 12px;
-  touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
-}
-.sc-group h3 { font-size: 12px; color: var(--muted); margin: 10px 2px 6px; font-weight: 500; }
-.sc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.sc-grid button {
-  min-height: 52px;
-  padding: 4px 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-}
-.sc-grid .combo { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.sc-grid .name { font-size: 11px; color: var(--muted); line-height: 1.2; text-align: center; }
-.sc-empty { color: var(--muted); font-size: 13px; margin: 4px 2px; }
-@media (orientation: landscape) {
-  .panel { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
-  .sc-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+@media (orientation: portrait) {
+  /* typing on an upright phone: the pad keeps what is left above the box and the row (I-13) */
+  #app.typing .pad { min-height: 80px; border-radius: 26px; }
+  #app.typing .pad-hint { display: none; }
 }
 
 /* ---------- sheets ---------- */
+.panel-head { display: flex; align-items: center; gap: 8px; }
+.spacer { flex: 1; }
 .sheet {
   position: absolute;
   inset: 0;
@@ -513,7 +453,7 @@ button:active, button.active { background: var(--key-active); }
   max-height: 100%;
   overflow-y: auto;
   background: var(--panel);
-  border-radius: 18px;
+  border-radius: 22px;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -522,6 +462,7 @@ button:active, button.active { background: var(--key-active); }
   user-select: text;
 }
 .sheet-card h2 { margin: 0; font-size: 20px; }
+.sheet-card h3 { margin: 8px 0 0; font-size: 15px; }
 .muted { color: var(--muted); margin: 0; }
 .small { font-size: 12px; }
 #codeInput {
@@ -535,29 +476,26 @@ button:active, button.active { background: var(--key-active); }
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.primary, .secondary { height: 48px; font-size: 16px; }
+.primary, .secondary { height: 48px; font-size: 16px; border-radius: 14px; }
 .primary { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.danger { height: 48px; font-size: 16px; border-radius: 14px; background: var(--bad-soft); color: var(--bad-text); font-weight: 600; }
 .msg { min-height: 1.4em; margin: 0; color: var(--warn-ink); }
 .settings label { display: flex; flex-direction: column; gap: 6px; color: var(--text); }
 .settings label.row { flex-direction: row; align-items: center; gap: 10px; }
 .settings output { color: var(--muted); font-variant-numeric: tabular-nums; }
 .settings input[type="range"] { width: 100%; }
 .settings input[type="checkbox"] { width: 20px; height: 20px; flex: none; }
+.help summary, .io summary, .io-log summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.help p { margin: 6px 0; }
 /* language and theme (SOFA-10): a three-way switch each, at the top of ⚙︎ */
 .prefs { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--inset); border-radius: 12px; padding: 4px; }
+.seg.two { grid-template-columns: 1fr 1fr; }
 .seg button { height: 36px; padding: 0 4px; font-size: 14px; background: transparent; }
 .seg button[aria-checked="true"] { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
-
-/* custom shortcut editor */
-.custom-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.custom-list li { display: flex; align-items: center; gap: 6px; background: var(--inset); border-radius: 10px; padding: 6px 6px 6px 10px; }
-.custom-list .combo { font-weight: 600; min-width: 64px; }
-.custom-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
-.custom-list button { width: 36px; height: 36px; flex: none; }
-.sc-form { display: flex; flex-direction: column; gap: 10px; background: var(--inset); border-radius: 12px; padding: 12px; }
-.sc-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
-.sc-form input, .sc-form select, .io textarea, .io-log textarea {
+.row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.row-buttons button { flex: 1; height: 44px; font-size: 14px; }
+.io textarea, .io-log textarea, .quick-form input, .quick-form select, .quick-form textarea {
   font: inherit;
   font-size: 16px;
   color: var(--text);
@@ -566,48 +504,97 @@ button:active, button.active { background: var(--key-active); }
   border-radius: 10px;
   padding: 10px;
 }
-.mod-picks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-.mod-picks button { height: 42px; }
-.mod-picks button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent); }
-.preview { margin: 0; font-size: 15px; }
-#scPreview { font-size: 20px; font-weight: 700; letter-spacing: 1px; }
-.row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
-.row-buttons button { flex: 1; height: 44px; font-size: 14px; }
-.io summary, .io-log summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
 .io textarea, .io-log textarea { width: 100%; resize: vertical; font-size: 13px; font-family: ui-monospace, Menlo, monospace; margin: 8px 0; }
 .io-buttons { display: flex; gap: 8px; }
 .io-buttons button { flex: 1; }
-
-.version { margin: -4px 0 4px; }
+.version { margin: -4px 0 0; }
 .version.bad { color: var(--warn-ink); }
-
 .haptic { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 
-/* key row editor (PKM-3-1 ②) */
-.keys .row-edit { color: var(--muted); }
-.rowedit { width: min(520px, 100%); }
-.rowedit .panel-head { display: flex; align-items: center; gap: 8px; }
-.row-current { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.row-current li { display: flex; align-items: center; gap: 8px; background: var(--key); border-radius: 10px; padding: 4px 6px; min-height: 44px; }
-.row-current li.dragging { background: var(--accent-soft); outline: 1px solid var(--accent); }
-.row-current .handle { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; touch-action: none; cursor: grab; }
-.row-current .lbl { min-width: 54px; font-weight: 600; font-size: 16px; }
-.row-current .nm { flex: 1; font-size: 13px; color: var(--muted); }
-.row-current button { width: 36px; height: 36px; padding: 0; font-size: 15px; }
-.row-catalog h3 { margin: 10px 0 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
-.row-catalog .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.row-catalog .chips button { padding: 6px 10px; font-size: 14px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; min-width: 52px; }
-.row-catalog .chips button small { font-size: 10px; color: var(--muted); }
-.row-catalog .chips button[aria-pressed="true"] { background: var(--accent-soft); outline: 1px solid var(--accent); }
-.row-catalog .empty { font-size: 13px; color: var(--muted); margin: 0; }
-.row-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* ---------- the shortcut editor (SOFA-14) ---------- */
+.quick-editor, .quick-form { width: min(460px, 100%); }
+.quick-list { list-style: none; margin: 0; padding: 0; border-radius: 16px; overflow: hidden; background: var(--inset); }
+.quick-list li { display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 10px; min-height: 56px; border-bottom: 1px solid var(--pad-line); background: var(--inset); }
+.quick-list li:last-child { border-bottom: 0; }
+.quick-list li.dragging { background: var(--accent-soft); outline: 1px solid var(--accent); }
+.quick-list li.empty { color: var(--muted); font-size: 13px; }
+.quick-list .del { width: 28px; height: 28px; border-radius: 50%; background: var(--bad-soft); color: var(--bad-text); font-size: 18px; line-height: 1; padding: 0; flex: none; }
+.quick-list .what { flex: 1; min-width: 0; text-align: left; background: transparent; padding: 4px 0; display: flex; flex-direction: column; gap: 2px; }
+.quick-list .what b { font-size: 15px; font-weight: 600; }
+.quick-list .what i { font-style: normal; color: var(--muted); font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick-list .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--field-line); border-radius: 6px; padding: 1px 6px; flex: none; white-space: nowrap; }
+.quick-list .handle { width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); font-size: 20px; touch-action: none; cursor: grab; flex: none; background: transparent; }
+.quick-msg { display: flex; align-items: center; gap: 8px; min-height: 1.4em; }
+.quick-msg .msg { flex: 1; }
+.add-btn { height: 48px; border-radius: 14px; background: var(--inset); color: var(--accent-text); font-weight: 600; font-size: 15px; }
+.quick-catalog { display: flex; flex-direction: column; gap: 4px; }
+.quick-catalog .cat-head { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.quick-catalog .cat-head h4 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 500; flex: 1; }
+.quick-catalog .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick-catalog .chips button { padding: 6px 10px; font-size: 14px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; min-width: 52px; }
+.quick-catalog .chips button small { font-size: 10px; color: var(--muted); }
+.quick-catalog .chips button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.quick-catalog .chips button[aria-pressed="true"]::before { content: "✓ "; }
+.quick-form .field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); background: var(--inset); border-radius: 14px; padding: 12px; }
+.quick-form .field.row { flex-direction: row; align-items: center; gap: 10px; color: var(--text); font-size: 15px; }
+.quick-form .field input:not([type="checkbox"]), .quick-form .field textarea { color: var(--text); }
+.quick-form textarea { resize: vertical; min-height: 72px; }
+.quick-form h2 { font-size: 17px; }
+.mod-picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mod-picks button { height: 44px; font-size: 18px; border-radius: 12px; }
+.mod-picks button[aria-pressed="true"], .key-picks button[aria-checked="true"] { background: var(--accent-fill); color: var(--on-accent); }
+.key-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.key-picks button { min-width: 44px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 15px; }
+.other-key { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.other-key select { flex: 1; }
+.preview { margin: 0 2px; font-size: 14px; color: var(--muted); }
 @media (orientation: landscape) {
-  .rowedit { width: min(760px, 100%); }
-  .row-current { flex-direction: row; flex-wrap: wrap; }
-  .row-current li { flex: 0 0 auto; }
-  .row-current .nm { display: none; }
+  .quick-editor, .quick-form { width: min(620px, 100%); }
 }
-/* row editor tabs (SOFA-8): which row the list and the catalog below are for */
-.row-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--inset); border-radius: 12px; padding: 4px; }
-.row-tabs button { height: 38px; font-size: 14px; background: transparent; }
-.row-tabs button[aria-selected="true"] { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+@media (orientation: landscape) {
+  /* typing in landscape leaves about 190 px: three columns of shortcuts, ✎ waits until the keyboard is down */
+  #app.typing .quick { grid-template-columns: 1fr 1fr 1fr; }
+  #app.typing .quick .caret-pad { grid-column: span 3; }
+  #app.typing .quick-edit { display: none; }
+}
+/* a sheet's parts keep their height; the card scrolls instead (a flex column would squeeze the shortcut list to nothing) */
+.sheet-card > * { flex-shrink: 0; }
+@media (orientation: landscape) {
+  /* the keyboard covers the home indicator: no bottom inset, the pad takes the whole height left (4.5's 190 px) */
+  #app.kbd .pad { margin-top: 0; margin-bottom: 0; }
+  #app.kbd .controls { padding-bottom: 0; }
+}
+@media (orientation: portrait) {
+  /* typing upright: the keyboard leaves ~360 px. A slimmer top bar and rows keep the pad at 4.5's ≥ 230 px. */
+  #app.typing .bar { min-height: 38px; padding-top: 2px; padding-bottom: 2px; }
+  #app.typing .round-s { width: 34px; height: 34px; }
+  #app.typing .status { padding: 2px; }
+  #app.typing .typebar { margin: 6px 0 6px; }
+  #app.typing .typebar .mode, #app.typing .send { height: 40px; }
+  #app.typing .send { width: 40px; }
+  #app.typing #input { min-height: 40px; padding-top: 9px; padding-bottom: 9px; }
+  #app:not(.buffer).typing #input { max-height: 40px; }
+  #app.typing .quick > button, #app.typing .quick-edit, #app.typing .caret-pad { height: 40px; }
+}
+@media (orientation: portrait) {
+  #app.typing .bar { min-height: 36px; }
+  #app.typing .typebar { margin: 4px 0 6px; }
+  #app.kbd .workspace { padding-bottom: 4px; }
+}
+/* the touch surface keeps 4.5's width: 10 px sides */
+.workspace { padding-left: 10px; padding-right: 10px; }
+@media (orientation: portrait) {
+  /* typing upright: the top bar floats in the pad's top corners (4.5 put small buttons on the pad the same way), so
+     the pad keeps the height the keyboard leaves. Only its dot, name and ⌄ take touches; the rest of the strip is pad. */
+  #app.typing .bar { position: absolute; z-index: 6; left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+    top: env(safe-area-inset-top); min-height: 0; padding: 8px 18px; pointer-events: none; }
+  #app.typing .bar > * { pointer-events: auto; }
+  #app.typing .status { opacity: 0.85; }
+
+  #app.typing .workspace { padding-top: 0; }
+}
+@media (orientation: portrait) {
+  #app.typing .strip { top: 56px; }   /* under the floating ⌄ */
+
+}

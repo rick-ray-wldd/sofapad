@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SofaPad">
-<meta name="theme-color" content="#0e1013">
+<meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
 <title>SofaPad</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -23,88 +23,58 @@
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
+<!-- SOFA-14 (5.0): the remote layout. One touch surface, four round buttons, one row of Ray's own shortcuts (js/quick.js).
+     Glyphs are drawn here (no Apple artwork). Portrait: bar, pad, buttons, row. Typing: the text box takes the round
+     buttons' place and the row sits right above the keyboard. Landscape: the same column on one side, the pad on the other. -->
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <defs>
+    <symbol id="g-gear" viewBox="0 0 24 24"><path d="M12 3.2l1.6.3.5 2.2 1.5.7 1.9-1.2 2.3 2.3-1.2 1.9.7 1.5 2.2.5v3.2l-2.2.5-.7 1.5 1.2 1.9-2.3 2.3-1.9-1.2-1.5.7-.5 2.2h-3.2l-.5-2.2-1.5-.7-1.9 1.2-2.3-2.3 1.2-1.9-.7-1.5-2.2-.5v-3.2l2.2-.5.7-1.5-1.2-1.9 2.3-2.3 1.9 1.2 1.5-.7.5-2.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="g-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="g-unlock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="g-kbd" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h1.5M10 10h1.5M14 10h1.5M7.5 14h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="g-down" viewBox="0 0 24 24"><path d="M6 9.5 12 15l6-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="g-up" viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
 <div id="app">
   <header class="bar">
-    <button id="statusBtn" class="status" data-i18n-aria="status.aria">
-      <span id="dot" class="dot"></span><span id="host"></span>
+    <!-- the Mac's name is the connection status; a tap reconnects. The delay shows here only when it is slow. -->
+    <button id="statusBtn" class="status" data-i18n-aria="status.reconnect.aria">
+      <span id="dot" class="dot"></span><span id="host"></span><span id="rtt" class="rtt"></span>
     </button>
-    <span id="rtt" class="rtt"></span>
-    <button id="settingsBtn" class="icon-btn" data-i18n-aria="settings.aria">⚙︎</button>
+    <button id="kbdClose" class="round-s kbd-only" data-i18n-aria="kbd.close.aria"><svg><use href="#g-down"/></svg></button>
+    <button id="settingsBtn" class="round-s" data-i18n-aria="settings.aria"><svg><use href="#g-gear"/></svg></button>
   </header>
   <div id="banner" class="banner" hidden></div>
 
   <main id="workspace" class="workspace">
     <section id="pad" class="pad" data-i18n-aria="pad.aria">
-      <div class="pad-hint" id="padHint">
-        <p data-i18n="pad.hint1"></p>
-        <p data-i18n="pad.hint2"></p>
-        <p data-i18n="pad.hint3"></p>
-        <p data-i18n="pad.hint4"></p>
-      </div>
+      <p class="pad-hint" id="padHint" data-i18n="pad.hint"></p>
       <div id="dragBadge" class="badge" data-i18n="pad.dragging" hidden></div>
       <div id="toast" class="toast" hidden></div>
-      <div id="strip" class="strip" data-i18n-aria="pad.strip.aria"><span>⇵</span></div>
-
-      <!-- Floating buttons: shown in landscape (full-screen pad) and while typing in portrait (D-14, D-16). -->
-      <div id="fab" class="fab">
-        <button id="fabStatus" class="fab-status" data-i18n-aria="status.reconnect.aria"><span id="fabDot" class="dot"></span></button>
-        <button id="fabKeyboard" data-i18n-aria="fab.keyboard.aria">Aa</button>
-        <button id="fabShortcuts" data-i18n-aria="fab.shortcuts.aria">⌘</button>
-        <button id="fabLock" data-i18n-aria="fab.lock.aria" aria-pressed="false"></button>
-        <button id="fabSettings" class="fab-landscape" data-i18n-aria="settings.aria">⚙︎</button>
-        <button id="fabFullscreen" class="fab-landscape" data-i18n-aria="fab.fullscreen.aria" hidden>⛶</button>
-        <button id="fabSide" class="fab-landscape fab-side" data-i18n-aria="fab.side.aria">›</button>
-      </div>
-
-      <!-- Shortcut panel: covers the pad while open, never pushes it smaller (I-13). -->
-      <div id="shortcutPanel" class="panel" hidden>
-        <div class="panel-head">
-          <strong data-i18n="panel.title"></strong>
-          <span class="spacer"></span>
-          <button id="editShortcuts" class="chip" data-i18n="panel.customize"></button>
-          <button id="closeShortcuts" class="icon-btn" data-i18n-aria="panel.close.aria">✕</button>
-        </div>
-        <div id="shortcutList" class="panel-body"></div>
-      </div>
+      <div id="strip" class="strip" data-i18n-aria="pad.strip.aria"><span></span></div>
     </section>
 
-    <!-- Portrait: under the pad. Landscape: the side panel (SOFA-8, D-48), collapsible to a full-screen pad. -->
     <section id="controls" class="controls">
-      <div class="side-head" data-i18n-aria="side.aria">
-        <button id="sideStatus" class="fab-status" data-i18n-aria="status.reconnect.aria"><span id="sideDot" class="dot"></span></button>
-        <button id="sideKeyboard" data-i18n-aria="fab.keyboard.aria">Aa</button>
-        <button id="sideLock" data-i18n-aria="fab.lock.aria" aria-pressed="false"></button>
-        <button id="sideSettings" data-i18n-aria="settings.aria">⚙︎</button>
-        <span class="spacer"></span>
-        <button id="sideClose" data-i18n-aria="side.close.aria">‹</button>
+      <div class="circles" id="circles">
+        <div class="circle-cell"><button id="btnLeft" class="circle" data-i18n-aria="btn.left"><span data-i18n="btn.left.short"></span></button><span class="cap" data-i18n="btn.left"></span></div>
+        <div class="circle-cell"><button id="btnRight" class="circle" data-i18n-aria="btn.right"><span data-i18n="btn.right.short"></span></button><span class="cap" data-i18n="btn.right"></span></div>
+        <div class="circle-cell"><button id="btnLock" class="circle lock" data-i18n-aria="fab.lock.aria" aria-pressed="false"><svg class="g-lock"><use href="#g-lock"/></svg><svg class="g-unlock"><use href="#g-unlock"/></svg></button><span class="cap" id="lockCap"></span></div>
+        <div class="circle-cell"><button id="btnKeyboard" class="circle" data-i18n-aria="fab.keyboard.aria"><svg><use href="#g-kbd"/></svg></button><span class="cap" data-i18n="btn.keyboard"></span></div>
       </div>
 
-      <div class="buttons">
-        <button id="btnLeft" class="mbtn" data-i18n="btn.left"></button>
-        <button id="btnLock" class="mbtn lock" aria-pressed="false"></button>
-        <button id="btnRight" class="mbtn" data-i18n="btn.right"></button>
-      </div>
-
-      <!-- The input row (SOFA-8): the box takes half the width, the cells the other half — by default the cursor pad
-           (SOFA-6, D-44) and ⏎ to its right. The cells are editable like the key row (js/keyrow.js). -->
-      <div class="typing">
+      <!-- while typing: 即時／整段, the box, and ⏎ (Live) or 送出 (Batch) -->
+      <div class="typebar" id="typebar">
+        <button id="modeBtn" class="chip mode" data-i18n-aria="mode.aria"></button>
         <textarea id="input" data-i18n-aria="input.aria" rows="1"
           autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="enter"></textarea>
-        <button id="sendBtn" class="send" data-i18n="input.send" hidden></button>
-        <div id="inputCells" class="cells" data-i18n-aria="input.cells.aria"></div>
+        <button id="sendBtn" class="send"></button>
       </div>
 
-      <div class="key-area" id="keyArea">
-        <!-- Key row: scrolls sideways; the fades with ‹ › show there is more (PKM-2-3, I-19). Landscape: a grid. -->
-        <div class="keys-wrap" id="keysWrap">
-        <div class="keys" id="keyStrip">
-          <button id="modeBtn" class="chip mode" data-i18n-aria="mode.aria"></button>
-          <button id="shortcutsBtn" class="more" data-i18n="keys.shortcuts"></button>
-          <!-- the rest comes from the saved key row (js/keyrow.js, PKM-3-1 ②); ✎ at the end edits it -->
-        </div>
-        </div>
-        <!-- landscape only: more cells after the key row -->
-        <div class="side-cells" id="sideCells" data-i18n-aria="keys.side.aria"></div>
+      <!-- the shortcut row (js/quick.js); ✎ stays in sight at its end -->
+      <div class="quick-wrap" id="keysWrap">
+        <div class="quick" id="keyStrip" role="toolbar" data-i18n-aria="quick.aria"></div>
+        <button id="quickEditBtn" class="quick-edit" data-i18n="quick.edit" data-i18n-title="quick.edit.aria"></button>
       </div>
     </section>
   </main>
@@ -120,11 +90,11 @@
     </div>
   </div>
 
-
   <div id="settingsSheet" class="sheet" hidden>
     <div class="sheet-card settings">
       <h2 data-i18n="set.title"></h2>
       <p id="versionLine" class="muted small version"></p>
+      <p id="rttLine" class="muted small"></p>
       <!-- SOFA-10: language and theme, applied at once (js/boot.js keeps them; no reload, the connection stays) -->
       <div class="prefs">
         <span id="langName" data-i18n="set.language"></span>
@@ -140,6 +110,8 @@
           <button type="button" role="radio" data-theme-choice="dark" data-i18n="theme.dark"></button>
         </div>
       </div>
+      <button id="rowEditBtn" class="secondary" data-i18n="set.editQuick"></button>
+      <button id="fullscreenBtn" class="secondary" data-i18n="set.fullscreen" hidden></button>
       <label><span data-i18n="set.sens"></span> <output id="sensOut"></output><input id="sens" type="range" min="0.5" max="4" step="0.1"></label>
       <label><span data-i18n="set.accel"></span> <output id="accelOut"></output><input id="accel" type="range" min="0" max="1" step="0.05"></label>
       <label><span data-i18n="set.scroll"></span> <output id="scrollOut"></output><input id="scroll" type="range" min="0.3" max="3" step="0.1"></label>
@@ -153,66 +125,43 @@
       <label class="row"><input id="hapticsOn" type="checkbox"> <span data-i18n="set.haptics"></span></label>
       <label class="row"><input id="autocorrect" type="checkbox"> <span data-i18n="set.autocorrect"></span></label>
       <label class="row"><input id="enterAfter" type="checkbox"> <span data-i18n="set.enterAfter"></span></label>
+      <details class="help" id="gestureHelp">
+        <summary data-i18n="set.gestures"></summary>
+        <p class="muted small" data-i18n="pad.hint1"></p>
+        <p class="muted small" data-i18n="pad.hint2"></p>
+        <p class="muted small" data-i18n="pad.hint3"></p>
+        <p class="muted small" data-i18n="pad.hint4"></p>
+      </details>
       <p class="muted small" data-i18n="set.help.modes"></p>
       <p class="muted small" data-i18n="set.help.caret"></p>
       <p class="muted small" data-i18n="set.help.landscape"></p>
-      <label class="row"><input id="sidePanel" type="checkbox"> <span data-i18n="set.sidePanel"></span></label>
       <details class="io-log" id="inputLogBox">
         <summary data-i18n="set.log.summary"></summary>
         <p class="muted small" data-i18n="set.log.help"></p>
         <textarea id="inputLogText" rows="8" readonly></textarea>
         <div class="io-buttons"><button id="inputLogSelect" class="secondary" data-i18n="set.log.selectAll"></button><button id="inputLogClear" class="secondary" data-i18n="set.log.clear"></button></div>
       </details>
-      <button id="rowEditBtn" class="secondary" data-i18n="set.editRows"></button>
       <button id="forgetBtn" class="secondary" data-i18n="set.forget"></button>
       <button id="closeSettings" class="primary" data-i18n="done"></button>
     </div>
   </div>
 
-  <!-- Row editor (PKM-3-1 ②, D-28; SOFA-8): one row at a time (drag ≡ to reorder), and everything that can go on it. -->
-  <div id="rowSheet" class="sheet" hidden>
-    <div class="sheet-card rowedit">
+  <!-- The shortcut editor (SOFA-14): the row (drag ≡, tap to change, − to delete), new shortcut, the catalogue to add
+       from (AI, 4.5.2's editing keys, 4.5.2's whole key row, everything else), import / export, reset. -->
+  <div id="quickSheet" class="sheet" hidden>
+    <div class="sheet-card quick-editor">
       <div class="panel-head">
-        <h2 data-i18n="rowed.title"></h2>
+        <h2 data-i18n="qe.title"></h2>
         <span class="spacer"></span>
-        <button id="rowDone" class="chip" data-i18n="done"></button>
+        <button id="quickDone" class="chip" data-i18n="done"></button>
       </div>
-      <div class="row-tabs" id="rowTabs" role="tablist" data-i18n-aria="rowed.tabs.aria">
-        <button type="button" role="tab" data-row="input" data-i18n="rowed.tab.input"></button>
-        <button type="button" role="tab" data-row="keys" data-i18n="rowed.tab.keys"></button>
-        <button type="button" role="tab" data-row="side" data-i18n="rowed.tab.side"></button>
-      </div>
-      <p id="rowNote" class="muted small"></p>
-      <ol id="rowCurrent" class="row-current"></ol>
-      <div id="rowCatalog" class="row-catalog"></div>
-      <div class="row-foot">
-        <button id="rowAddCustom" class="secondary" data-i18n="rowed.addCustom"></button>
-        <button id="rowReset" class="secondary" data-i18n="rowed.reset"></button>
-      </div>
-      <p id="rowMsg" class="msg" role="status"></p>
-    </div>
-  </div>
-
-  <div id="editorSheet" class="sheet" hidden>
-    <div class="sheet-card editor">
-      <h2 data-i18n="ed.title"></h2>
-      <p class="muted small" data-i18n="ed.help"></p>
-      <ol id="customList" class="custom-list"></ol>
-      <button id="addShortcut" class="secondary" data-i18n="ed.add"></button>
-
-      <form id="shortcutForm" class="sc-form" hidden>
-        <label><span data-i18n="ed.name"></span><input id="scLabel" maxlength="24" data-i18n-placeholder="ed.name.placeholder" autocomplete="off"></label>
-        <!-- the modifier names come from MODIFIERS (js/shortcuts.js); macOS calls the keys this in every language -->
-        <div class="mod-picks" id="modPicks" role="group" data-i18n-aria="ed.mods.aria"></div>
-        <label><span data-i18n="ed.key"></span><select id="scKey"></select></label>
-        <p class="preview"><span data-i18n="ed.preview"></span><span id="scPreview"></span></p>
-        <p id="scMsg" class="msg" role="status"></p>
-        <div class="row-buttons">
-          <button type="button" id="scCancel" class="secondary" data-i18n="ed.cancel"></button>
-          <button type="submit" id="scSave" class="primary" data-i18n="ed.save"></button>
-        </div>
-      </form>
-
+      <p class="muted small" data-i18n="qe.help"></p>
+      <ol id="quickList" class="quick-list"></ol>
+      <div class="quick-msg"><p id="quickMsg" class="msg" role="status"></p><button id="quickUndo" class="chip" data-i18n="qe.undo" hidden></button></div>
+      <button id="quickAdd" class="add-btn" data-i18n="qe.add"></button>
+      <h3 data-i18n="qe.catalog"></h3>
+      <p class="muted small" data-i18n="qe.catalog.help"></p>
+      <div id="quickCatalog" class="quick-catalog"></div>
       <details class="io">
         <summary data-i18n="io.summary"></summary>
         <textarea id="ioText" rows="5" spellcheck="false" data-i18n-placeholder="io.placeholder"></textarea>
@@ -223,11 +172,43 @@
         </div>
         <p id="ioMsg" class="msg" role="status"></p>
       </details>
-      <button id="closeEditor" class="primary" data-i18n="done"></button>
+      <button id="quickReset" class="secondary"></button>
     </div>
+  </div>
+
+  <div id="quickFormSheet" class="sheet" hidden>
+    <form id="quickForm" class="sheet-card quick-form">
+      <div class="panel-head">
+        <button type="button" id="qfCancel" class="chip ghost" data-i18n="ed.cancel"></button>
+        <span class="spacer"></span>
+        <h2 id="qfTitle"></h2>
+        <span class="spacer"></span>
+        <button type="submit" id="qfSave" class="chip solid" data-i18n="ed.save"></button>
+      </div>
+      <label class="field"><span data-i18n="ed.name"></span><input id="qfLabel" maxlength="24" autocomplete="off" data-i18n-placeholder="qf.name.placeholder"></label>
+      <div class="seg two" id="qfKind" role="radiogroup" data-i18n-aria="qf.kind.aria">
+        <button type="button" role="radio" data-kind="keys" data-i18n="qf.kind.keys"></button>
+        <button type="button" role="radio" data-kind="text" data-i18n="qf.kind.text"></button>
+      </div>
+      <div class="field" id="qfKeys">
+        <span data-i18n="qf.mods"></span>
+        <div class="mod-picks" id="modPicks" role="group" data-i18n-aria="ed.mods.aria"></div>
+        <span data-i18n="ed.key"></span>
+        <div class="key-picks" id="keyPicks" role="radiogroup" data-i18n-aria="ed.key"></div>
+        <label class="other-key"><span data-i18n="qf.otherKey"></span><select id="qfKey"></select></label>
+      </div>
+      <div id="qfText">
+        <label class="field"><span data-i18n="qf.text"></span><textarea id="qfTextInput" rows="3" maxlength="2000" spellcheck="false" data-i18n-placeholder="qf.text.placeholder"></textarea></label>
+        <label class="field row"><input id="qfEnter" type="checkbox" switch> <span data-i18n="qf.enter"></span></label>
+      </div>
+      <p class="preview" id="qfPreview"></p>
+      <p id="qfMsg" class="msg" role="status"></p>
+      <button type="button" id="qfDelete" class="danger" data-i18n="qf.delete"></button>
+    </form>
   </div>
 
   <label id="hapticLabel" class="haptic" aria-hidden="true"><input id="hapticSwitch" type="checkbox" switch tabindex="-1"></label>
 </div>
 </body>
+
 </html>
