@@ -7,7 +7,7 @@
  {
   "name": "⚙︎ 最上面顯示網頁和 Mac App 的版本、建置時間",
   "ok": true,
-  "detail": "網頁 4.5.2（開發版）・Mac App 4.5.2（開發版）"
+  "detail": "網頁 5.0.0（開發版）・Mac App 5.0.0（開發版）"
  },
  {
   "name": "送出（Enter）後按還原／重做：輸入框不會回來舊字、Mac 什麼都沒收到",
@@ -22,7 +22,7 @@
  {
   "name": "Mac 不回應（連線卡住）：手機 6 秒內發現、顯示重新連線中",
   "ok": true,
-  "detail": "5988 ms"
+  "detail": "5968 ms"
  },
  {
   "name": "Mac 恢復後自動連上，斷線時打的字沒有補送",
@@ -36,8 +36,8 @@
  },
  {
   "name": "timing",
-  "noticedMs": 5988,
-  "readyAgainMs": 6372
+  "noticedMs": 5968,
+  "readyAgainMs": 6369
  },
  {
   "name": "整段模式、沒連上時按送出：字留在輸入框，什麼都不送",

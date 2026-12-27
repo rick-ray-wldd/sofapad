@@ -83,7 +83,7 @@ try {
   const r2 = await scenario('S2', '即時：Enter 送出 → 文字被悄悄放回（沒有事件）→ 到 LINE 打一個字',
     { buffer: false, ghostEvent: false, then: () => page.evaluate(() => window.__type('L')) });
   const r3 = await scenario('S3', '整段：送出 → 文字被放回 → 切成即時',
-    { buffer: true, ghostEvent: true, then: () => page.tap('#modeBtn') });
+    { buffer: true, ghostEvent: true, then: async () => { await page.focus('#input'); await page.tap('#modeBtn'); } });   // 5.0: the mode chip is in the text row, shown while typing
   const r4 = await scenario('S4', '整段：送出 → 文字被悄悄放回 → 到 LINE 打新訊息再按送出',
     { buffer: true, ghostEvent: false, then: async () => { await page.evaluate(() => { document.getElementById('input').focus(); window.__type('LINE'); }); await page.tap('#sendBtn'); } });
 

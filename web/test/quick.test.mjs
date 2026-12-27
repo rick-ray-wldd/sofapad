@@ -230,3 +230,24 @@ test('reset and isDefault; sameContent ignores names', () => {
   assert.ok(sameContent({ kind: 'keys', key: 'a', mods: ['cmd'], label: 'x' }, { kind: 'keys', key: 'a', mods: ['cmd'] }));
   assert.ok(!sameContent({ kind: 'text', text: 'a', enter: true }, { kind: 'text', text: 'a', enter: false }));
 });
+
+test('4.5.x conversion keeps everything, even past 40 cells, and own shortcuts with the same keys once', () => {
+  setLang('zh');
+  // the default rows with F1–F12 added to the landscape panel (38 cells) and 3 own shortcuts, two of them ⌘K
+  const fkeys = Array.from({ length: 12 }, (_, i) => `k:f${i + 1}`);
+  const d = JSON.parse(LAYOUT_DEFAULT);
+  const layout = JSON.stringify({ ...d, side: [...d.side, ...fkeys] });
+  const shortcuts = JSON.stringify({ version: 1, items: [
+    { id: 'k1', label: '我的 K', key: 'k', mods: ['cmd'] }, { id: 'k2', label: '另一個 K', key: 'k', mods: ['cmd'] },
+    { id: 'm1', label: '我的', key: 'm', mods: ['ctrl', 'cmd'] }] });
+  const s = memoryStore({ layout, shortcuts });
+  const q = new QuickStore(s);
+  assert.equal(q.migrated, 'kept');
+  const names = labels(q);
+  assert.equal(names.filter((x) => x === '我的 K').length, 1, 'same keys once, the first name');
+  assert.ok(!names.includes('另一個 K'));
+  assert.equal(names[names.length - 1], '我的', 'the last own shortcut is not cut off');
+  assert.ok(q.items.length > 40, `${q.items.length} items`);
+  assert.equal(s.get('layout'), layout);
+  assert.equal(s.get('shortcuts'), shortcuts);
+});

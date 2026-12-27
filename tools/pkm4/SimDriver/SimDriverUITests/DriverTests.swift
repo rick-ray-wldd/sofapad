@@ -57,6 +57,13 @@ final class DriverTests: XCTestCase {
             safari.activate()
         case "home":
             XCUIDevice.shared.press(.home)
+        case "orient":
+            // the simulated iPhone turned sideways or upright (SOFA-14 screenshots); the Mac's own windows are not touched
+            switch cmd["to"] as? String ?? "portrait" {
+            case "landscapeLeft": XCUIDevice.shared.orientation = .landscapeLeft
+            case "landscapeRight": XCUIDevice.shared.orientation = .landscapeRight
+            default: XCUIDevice.shared.orientation = .portrait
+            }
         case "tap":
             try element(cmd).tap()
         case "type":

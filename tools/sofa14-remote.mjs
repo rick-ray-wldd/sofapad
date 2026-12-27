@@ -318,7 +318,28 @@ try {
     check('「恢復預設」第一次只是問', (await listLabels(page)).length > 8);
     await page.click('#quickReset');
     check('第二次 → 回到 8 個 AI 快捷鍵', (await listLabels(page)).length === 8, (await listLabels(page)).join());
+    // changing a built-in's keys: the button takes the new keys' name, not the old one (review finding)
+    await page.click('#quickList li:nth-child(4) .what');   // 中斷 ⌃C
+    check('修改預設的「中斷」：名稱欄是空的（自動名稱當提示）', (await page.inputValue('#qfLabel')) === '' && (await page.getAttribute('#qfLabel', 'placeholder')) === '中斷');
+    await page.selectOption('#qfKey', 'd');
+    await page.click('#qfSave');
+    const l4 = (await listLabels(page))[3];
+    check('改成 ⌃D 存起來 → 按鈕不再叫「中斷」', l4 !== '中斷' && l4.includes('D'), l4);
+    await page.click('#quickReset');
+    await page.click('#quickReset');
     await page.click('#quickDone');
+    // offline: a text shortcut does not claim it was sent
+    server.pause();
+    await page.waitForFunction(() => !document.getElementById('dot').classList.contains('ready'), null, { timeout: 15000 });
+    await page.evaluate(() => { document.getElementById('toast').textContent = ''; document.querySelector('#keyStrip .q-item[aria-label^="繼續"]').scrollIntoView({ inline: 'nearest' }); });
+    await page.tap('#keyStrip .q-item[aria-label^="繼續"]');
+    await sleep(300);
+    const toastOff = await page.textContent('#toast');
+    check('沒連上時點「繼續」→ 不會顯示「已送出」', !/送出|繼續/.test(toastOff || ''), toastOff);
+    server.resume();
+    await page.waitForFunction(() => document.getElementById('dot').classList.contains('ready'), null, { timeout: 20000 });
+    await sent(page);
+    await sleep(4300);   // the "not sent" note (4 s) is gone before the layouts are measured
     check('整段沒有頁面錯誤', !errors.length, errors.join(' | '));
 
     // ---------------- 4. layouts (zh) ----------------

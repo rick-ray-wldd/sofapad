@@ -721,8 +721,11 @@ function sendQuickText(it) {
   if (!msgs || !msgs.length) return;
   textFirst();
   commitLive('shortcut');
-  for (const m of msgs) link.sendReliable({ ...m, at: Date.now() });
+  // sendReliable says null when the link is down (the page notes "not sent" itself): then no "sent" toast
+  let ok = true;
+  for (const m of msgs) if (ok && link.sendReliable({ ...m, at: Date.now() }) == null) ok = false;
   clearArmed();
+  if (!ok) return;
   haptic();
   toast(t('toast.text', { label: view(it).label }));
 }
@@ -991,7 +994,10 @@ function qfValue() {
 }
 function openQuickForm(it) {
   qf = { id: it ? it.id : null, kind: it ? it.kind : 'keys', mods: new Set(it && it.kind === 'keys' ? it.mods : []), key: it && it.kind === 'keys' ? it.key : 'enter' };
-  $('qfLabel').value = it ? view(it).label : '';
+  // only a name Ray gave is filled in; the automatic one (Copy, Interrupt…) is the placeholder, so changing the keys
+  // does not leave the old name on the button, and a built-in keeps following the language
+  $('qfLabel').value = it && it.label ? it.label : '';
+  $('qfLabel').placeholder = it ? view(it).label : t('qf.name.placeholder');
   $('qfTextInput').value = it && it.kind === 'text' ? textOf(it) : '';
   $('qfEnter').checked = it && it.kind === 'text' ? !!it.enter : true;
   $('qfMsg').textContent = '';
@@ -1127,6 +1133,7 @@ function checkGhost() {
   if (fixed !== null) {
     inputLog.add('ghost', { len: input.value.length - fixed.length, tail: input.value.slice(-16) });
     input.value = fixed;
+    queueMicrotask(updateLayout);
     autosize();
     note(() => t('note.ghost'), 5000);
   }
@@ -1196,7 +1203,8 @@ function finishComposition(why) {
 }
 
 input.addEventListener('focus', updateLayout);
-input.addEventListener('input', updateLayout);
+// after the other input handlers (which may put the box back, I-24): queued, so `draft` sees the final value
+input.addEventListener('input', () => queueMicrotask(updateLayout));
 input.addEventListener('blur', () => {
   updateLayout();
   inputLog.add('blur', { len: input.value.length });

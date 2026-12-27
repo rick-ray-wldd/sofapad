@@ -16,7 +16,8 @@ import { t } from './i18n.js';
 import { ALL_KEYS, MODIFIERS, BUILTIN_GROUPS, comboLabel, ShortcutStore } from './shortcuts.js';
 import { describe as describeCell, catalog as rowCatalog, LayoutStore, ROWS, REPEAT_KEYS, DEFAULTS as ROW_DEFAULTS } from './keyrow.js';
 
-export const MAX_ITEMS = 40;
+// room for everything 4.5 could hold (6 + 40 + 40 cells and 60 own shortcuts = 146): the conversion never drops one
+export const MAX_ITEMS = 150;
 export const MAX_LABEL = 24;
 export const MAX_TEXT = 2000;
 const MOD_IDS = MODIFIERS.map((m) => m.id);
@@ -188,8 +189,9 @@ export function fromV45(store) {
   const custom = new ShortcutStore(ro);
   const hadRows = store.get('layout') != null || store.get('keyrow') != null;
   const layout = new LayoutStore(ro, () => custom.items);
-  const ownAsItems = (skip = []) => custom.items
-    .map((s) => ({ kind: 'keys', key: s.key, mods: s.mods.slice(), label: s.label }))
+  // once each: 4.5 let two own shortcuts have the same keys; 5.0 keeps the first (its name)
+  const ownAsItems = (skip = []) => dedupe(custom.items
+    .map((s) => ({ kind: 'keys', key: s.key, mods: s.mods.slice(), label: s.label })))
     .filter((s) => !skip.some((x) => sameContent(x, s)));
   if (!hadRows || layout.isDefault()) {
     const items = copyDefaults();
