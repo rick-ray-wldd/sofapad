@@ -38,6 +38,31 @@ await page.goto(url + '#pair=' + code);
 await page.waitForFunction(() => document.getElementById('dot').classList.contains('ready'), null, { timeout: 8000 });
 const steps = [{ step: 'paired', ms: Date.now() - t0 }];
 
+// 5.0: the test keys are made in the shortcut row's editor, the way Ray would: ⌫ (key), ⌥⌘K (combination),
+// " +text" (text only) and " +enter" (text, then Enter). Each is then tapped in the row and checked on the Mac.
+async function addShortcut(fill) {
+  await page.tap('#quickEditBtn');
+  await page.click('#quickAdd');
+  await fill();
+  await page.click('#qfSave');
+  const msg = await page.textContent('#qfMsg');
+  if (!(await page.isHidden('#quickFormSheet'))) throw new Error('the editor refused a test key: ' + msg);
+  await page.click('#quickDone');
+  await sleep(100);
+}
+await addShortcut(async () => { await page.click('#qfKind [data-kind="keys"]'); await page.click('[data-key="backspace"]'); });
+await addShortcut(async () => { await page.click('#qfKind [data-kind="keys"]'); await page.click('[data-pick="cmd"]'); await page.click('[data-pick="opt"]'); await page.selectOption('#qfKey', 'k'); });
+await addShortcut(async () => { await page.click('#qfKind [data-kind="text"]'); await page.fill('#qfTextInput', ' +text'); await page.setChecked('#qfEnter', false); await page.fill('#qfLabel', 'E2E 文字'); });
+await addShortcut(async () => { await page.click('#qfKind [data-kind="text"]'); await page.fill('#qfTextInput', ' +enter'); await page.setChecked('#qfEnter', true); await page.fill('#qfLabel', 'E2E 加 Enter'); });
+steps.push({ step: 'test-keys-made-in-editor' });
+/** Taps a shortcut of the row (scrolled into view first; the row scrolls sideways in portrait). */
+async function tapRow(sel) {
+  await page.evaluate((s) => document.querySelector(s).scrollIntoView({ inline: 'nearest', block: 'nearest' }), sel);
+  await sleep(120);
+  const r = await rect(sel);
+  await tap(r.x + r.w / 2, r.y + r.h / 2);
+}
+
 // Count acks and their latency from inside the page.
 await page.evaluate(() => {
   window.__acks = [];
@@ -87,7 +112,11 @@ await touch('touchEnd', []);
 await sleep(400);
 steps.push({ step: 'long-press-drag' });
 
-// 8. Typing: Zhuyin-style composition (nothing must be sent while composing), then commit.
+// 8. Typing: the ⌨︎ round button opens the box; Zhuyin-style composition (nothing must be sent while composing),
+// then commit.
+const kb = await rect('#btnKeyboard');
+await tap(kb.x + kb.w / 2, kb.y + kb.h / 2);
+await sleep(200);
 await page.focus('#input');
 await cdp.send('Input.imeSetComposition', { text: 'ㄋㄧˇ', selectionStart: 3, selectionEnd: 3 });
 await sleep(150);
@@ -102,9 +131,8 @@ await cdp.send('Input.insertText', { text: '，' });
 await page.keyboard.type(' Hello');
 await cdp.send('Input.insertText', { text: '😀' });
 await sleep(300);
-// ⌫ key on the key strip deletes on the Mac (the emoji)
-const bs = await rect('button[data-k="backspace"]');
-await tap(bs.x + bs.w / 2, bs.y + bs.h / 2);
+// ⌫ from the shortcut row (made in the editor above) deletes on the Mac (the emoji)
+await tapRow('#keyStrip button[data-k="backspace"]:not([data-mods])');
 await sleep(200);
 await page.keyboard.press('Enter');
 await sleep(300);
@@ -120,6 +148,15 @@ await tap(send.x + send.w / 2, send.y + send.h / 2);
 await sleep(500);
 const ackAfterSend = await page.evaluate(() => window.__acks.length);
 steps.push({ step: 'typing' });
+// the row's own test keys: ⌥⌘K (a combination: no text), " +text" (text only), " +enter" (text, then Enter once the
+// Mac acked the text). On the Mac: "… OK +text +enter" and a Return.
+await tapRow('#keyStrip button[data-k="k"][data-mods="cmd,opt"], #keyStrip button[data-k="k"][data-mods="opt,cmd"]');
+await sleep(300);
+await tapRow('#keyStrip .q-item[aria-label^="E2E 文字"]');
+await sleep(400);
+await tapRow('#keyStrip .q-item[aria-label^="E2E 加 Enter"]');
+await sleep(600);
+steps.push({ step: 'row-keys' });
 
 // ---------- v2 (PKM-2): pinch zoom, shortcut panel, custom shortcut, landscape full-screen pad ----------
 // Never sent here: three-finger swipes, ⌃arrows, ⌘Tab, Spotlight, screenshots (whole-Mac actions, PKM-2 §2-5).
@@ -140,15 +177,16 @@ if (v2) {
   for (let i = 1; i <= 10; i++) { await sleep(16); await touch('touchMove', [[mx - 100 + i * 5, my], [mx + 100 - i * 5, my]]); }
   await touch('touchEnd', []); await sleep(300);
   steps.push({ step: 'pinch' });
-  // 10. shortcut panel: 全選 ⌘A (selects everything typed so far in the probe)
-  const sb = await rect('#shortcutsBtn');
-  await tap(sb.x + sb.w / 2, sb.y + sb.h / 2); await sleep(200);
-  const all = await rect('[data-group="edit"] button[data-combo="⌘A"]');
-  await tap(all.x + all.w / 2, all.y + all.h / 2); await sleep(300);
-  const close = await rect('#closeShortcuts');
-  await tap(close.x + close.w / 2, close.y + close.h / 2); await sleep(150);
-  steps.push({ step: 'panel-select-all' });
+  // 10. 5.0: 4.5.2's editing keys added in one tap (✎ → 「4.5.2 的編輯鍵」全部加入), then 全選 ⌘A from the row
+  // (selects everything typed so far in the probe)
+  await page.tap('#quickEditBtn');
+  await page.click('[data-add-all="edit"]');
+  await page.click('#quickDone');
+  await sleep(150);
+  await tapRow('#keyStrip button[data-k="a"][data-mods="cmd"]'); await sleep(300);
+  steps.push({ step: 'row-select-all' });
   // 11. live mode again, type over the selection
+  await page.focus('#input');
   const m2 = await rect('#modeBtn');
   await tap(m2.x + m2.w / 2, m2.y + m2.h / 2); await sleep(100);
   await page.focus('#input');
@@ -156,19 +194,10 @@ if (v2) {
   await sleep(500);
   await page.evaluate(() => document.activeElement.blur());
   steps.push({ step: 'replace-selection' });
-  // 12. custom shortcut made in the editor: ⌥⌘K
-  await tap(sb.x + sb.w / 2, sb.y + sb.h / 2); await sleep(200);
-  await page.click('#editShortcuts');
-  await page.click('#addShortcut');
-  await page.click('[data-pick="opt"]');
-  await page.selectOption('#scKey', 'k');
-  await page.click('#scSave');
-  await page.click('#closeEditor');
-  await sleep(150);
-  const mine = await rect('[data-group="mine"] button[data-combo="⌥⌘K"]');
-  await tap(mine.x + mine.w / 2, mine.y + mine.h / 2); await sleep(400);
+  // 12. the ⌥⌘K made in the editor, tapped again from the row
+  await tapRow('#keyStrip button[data-k="k"][data-mods="cmd,opt"], #keyStrip button[data-k="k"][data-mods="opt,cmd"]'); await sleep(400);
   steps.push({ step: 'custom-shortcut' });
-  // 13. landscape: full-screen pad, one tap = left click on the probe (the cursor is still over it)
+  // 13. landscape (5.0: the pad beside the column), one tap = left click on the probe (the cursor is still over it)
   await page.setViewportSize({ width: 844, height: 390 });
   await sleep(400);
   const pl = await rect('#pad');

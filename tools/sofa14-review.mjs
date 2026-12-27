@@ -1,0 +1,358 @@
+// SOFA-14 review round 1: what a code review found in 5.0's page, each checked in a real page (headless Chrome,
+// iPhone size, touch through CDP) against pkm-server --dry-run on 127.0.0.1 — nothing reaches the Mac. The
+// connection between page and Mac is routed through the test (Playwright routeWebSocket), so the Mac can be made to
+// refuse a text, answer late, or the connection can drop at a chosen moment.
+//  A. a text + ⏎ shortcut: ⏎ only after the Mac acked the text, on the same connection; refused or dropped: no ⏎,
+//     no "sent"; the Mac's own log has the text, then Enter
+//  B. Live mode, 注音 still composing, a text shortcut tapped: the chosen characters go first, then the shortcut
+//  C. a damaged 4.5 layout ('constructor' in it): the page starts, the row is there, the old data is untouched
+//  D. pkm.quick damaged: the editor says so, nothing is overwritten until「改用這一列」(a copy is kept); storage that
+//     refuses a write: the editor says so and a reload shows what the editor shows
+//  E. a Batch draft put back in the box (dropped connection, or the reload that follows the Mac): 送出 is on screen
+//     and takes the tap with the keyboard down
+//  F. drag lock on, then typing (portrait, landscape, landscape keyboard): 放開 is there and releases the button;
+//     the Mac's name (reconnect) and ⌄ are there too
+//   node tools/sofa14-review.mjs [--web DIR]      (--web: another copy of web/, e.g. the page before the fixes)
+import { chromium } from 'playwright-core';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { startServer, ROOT, IPHONE_UA, INSETS } from './test-server.mjs';
+
+const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+const webRoot = arg('--web') ? resolve(arg('--web')) : join(ROOT, 'web');
+const label = arg('--label') || (arg('--web') ? 'other' : 'after');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok: !!ok, detail: ok ? undefined : detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || !detail ? '' : '  → ' + String(detail).slice(0, 400)}`);
+}
+
+const recordSends = () => {
+  window.__sent = [];
+  const orig = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (data) {
+    try { const m = JSON.parse(data); if (m.t !== 'auth' && m.t !== 'ping') window.__sent.push({ ...m, _t: performance.now() }); } catch { /* binary */ }
+    return orig.call(this, data);
+  };
+};
+const fakeVisualViewport = () => {
+  const listeners = {};
+  const vv = { width: innerWidth, height: innerHeight, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1,
+    addEventListener(t, f) { (listeners[t] ||= []).push(f); }, removeEventListener() {} };
+  Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+  window.__keyboard = 0;
+  window.__setKeyboard = (h) => {
+    window.__keyboard = h;
+    vv.width = innerWidth;
+    vv.height = innerHeight - h;
+    for (const f of listeners.resize || []) f({ type: 'resize' });
+  };
+  addEventListener('resize', () => window.__setKeyboard(window.__keyboard));
+};
+// typing the way the iOS keyboard does it, and 注音 composing (as tools/sofa6-commit.mjs)
+const typingHelpers = () => {
+  const el = () => document.getElementById('input');
+  const ev = (type, init) => el().dispatchEvent(new InputEvent(type, { bubbles: true, cancelable: true, ...init }));
+  window.__type = (s) => { for (const ch of s) { const e = el(); e.setRangeText(ch, e.selectionStart, e.selectionEnd, 'end'); ev('input', { inputType: 'insertText', data: ch }); } };
+  window.__composeStart = (marked) => {
+    const e = el();
+    e.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    e.setRangeText(marked, e.selectionStart, e.selectionEnd, 'select');
+    ev('input', { inputType: 'insertCompositionText', data: marked, isComposing: true });
+  };
+  window.__composeEnd = (marked, chosen) => {
+    const e = el();
+    let p = e.value.lastIndexOf(marked);
+    if (p < 0) { p = e.selectionStart; marked = ''; }
+    e.setRangeText(chosen, p, p + marked.length, 'end');
+    ev('input', { inputType: 'insertCompositionText', data: chosen, isComposing: true });
+    e.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: chosen }));
+  };
+};
+
+const server = await startServer({ webRoot });
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+let token = null;
+
+/**
+ * A phone. `route`: the test sits between page and Mac; `wsMode.fn(dir, msg, api)` may hold, drop or answer a message
+ * (dir 'up' = page → Mac). api: {toPage(obj), toMac(raw), close()}.
+ */
+async function phone({ stored = null, session = null, route = false, landscape = false, query = '' } = {}) {
+  const ctx = await browser.newContext({ viewport: landscape ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: 2,
+    isMobile: true, hasTouch: true, locale: 'zh-TW', colorScheme: 'dark', userAgent: IPHONE_UA });
+  await ctx.addInitScript(recordSends);
+  await ctx.addInitScript(fakeVisualViewport);
+  await ctx.addInitScript(typingHelpers);
+  if (token) await ctx.addInitScript((t) => { if (!localStorage.getItem('pkm.token')) localStorage.setItem('pkm.token', t); }, token);
+  if (stored || session) {
+    await ctx.addInitScript(([s, ss]) => {
+      if (sessionStorage.getItem('__seeded')) return;
+      for (const [k, v] of Object.entries(s || {})) localStorage.setItem('pkm.' + k, v);
+      for (const [k, v] of Object.entries(ss || {})) sessionStorage.setItem(k, v);
+      sessionStorage.setItem('__seeded', '1');
+    }, [stored, session]);
+  }
+  const wsMode = { fn: null, sockets: [], up: [] };   // up: every message the page sent (seen by the route)
+  const page = await ctx.newPage();
+  page.__routed = route;
+  if (route) {
+    await page.routeWebSocket(/.*/, (ws) => {
+      const mac = ws.connectToServer();
+      const api = { toPage: (o) => ws.send(JSON.stringify(o)), toMac: (raw) => mac.send(raw), close: () => { ws.close(); mac.close(); } };
+      wsMode.sockets.push(api);
+      ws.onMessage((raw) => {
+        let m = null;
+        try { m = JSON.parse(raw); } catch { /* binary */ }
+        if (m && m.t !== 'auth' && m.t !== 'ping') wsMode.up.push(m);
+        if (wsMode.fn && m && wsMode.fn('up', m, api, raw) === 'handled') return;
+        mac.send(raw);
+      });
+      mac.onMessage((raw) => {
+        let m = null;
+        try { m = JSON.parse(raw); } catch { /* binary */ }
+        if (wsMode.fn && m && wsMode.fn('down', m, api, raw) === 'handled') return;
+        ws.send(raw);
+      });
+    });
+  }
+  const errors = [];
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGE ERROR ' + e.message); });
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: landscape ? INSETS.landscape : INSETS.portrait });
+  await page.goto(server.url + query + (token ? '' : '#pair=' + server.code));
+  const ready = await page.waitForFunction(() => document.getElementById('dot')?.classList.contains('ready'), null, { timeout: 15000 }).then(() => true, () => false);
+  if (ready) token ||= await page.evaluate(() => localStorage.getItem('pkm.token'));
+  await sleep(300);
+  return { ctx, page, cdp, errors, wsMode, ready };
+}
+// with a routed connection Playwright swaps the page's WebSocket, so what it sent is read at the route
+const sent = (page, wsMode = null) => (wsMode && wsMode.fn !== undefined && page.__routed ? Promise.resolve(wsMode.up.splice(0)) : page.evaluate(() => window.__sent.splice(0)));
+const ls = (page, k) => page.evaluate((key) => localStorage.getItem('pkm.' + key), k);
+/** On screen and the element a finger at its centre would hit (above the keyboard stand-in). */
+const tappable = (page, sel) => page.evaluate((s) => {
+  const el = document.querySelector(s);
+  if (!el) return { ok: false, why: 'missing' };
+  const r = el.getBoundingClientRect();
+  const vh = window.visualViewport ? visualViewport.height : innerHeight;
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  if (!(r.width > 4 && r.height > 4) || y > vh || y < 0 || x < 0 || x > innerWidth) return { ok: false, why: 'off screen', r: [r.left, r.top, r.width, r.height], vh };
+  const hit = document.elementFromPoint(x, y);
+  return { ok: !!hit && (hit === el || el.contains(hit)), why: hit ? (hit.id || hit.className || hit.tagName) : 'nothing' };
+}, sel);
+const quickBtn = (name) => `#keyStrip .q-item[aria-label^="${name}"]`;
+async function tapQuick(page, name) {
+  await page.evaluate((s) => document.querySelector(s).scrollIntoView({ inline: 'nearest', block: 'nearest' }), quickBtn(name));
+  await page.tap(quickBtn(name));
+}
+const want = (k) => !process.env.SECTIONS || process.env.SECTIONS.includes(k);
+const macLog = () => [...server.log().matchAll(/\[dry-run\] (.*)/g)].map((m) => m[1]);
+
+try {
+  // ---------------- A. text + ⏎: the ⏎ waits for the text's ack ----------------
+  if (want('A')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true });
+    // the Mac answers the text 600 ms late: no ⏎ may leave the phone before that answer
+    let textId = null;
+    wsMode.fn = (dir, m, api, raw) => {
+      if (dir === 'up' && m.t === 'text' && m.s === '繼續') textId = m.id;
+      if (dir === 'down' && m.t === 'ack' && m.id === textId && textId != null) { setTimeout(() => api.toPage(m), 600); return 'handled'; }
+      return null;
+    };
+    await sent(page, wsMode);
+    const logBefore = macLog().length;
+    await tapQuick(page, '繼續');
+    await sleep(300);
+    let m = await sent(page, wsMode);
+    check('A1 繼續：Mac 還沒確認文字時，手機沒有送出 Enter', m.some((x) => x.t === 'text' && x.s === '繼續') && !m.some((x) => x.t === 'key'), JSON.stringify(m));
+    check('A1 也還沒顯示「已送出」', !/已送出/.test(await page.textContent('#toast')));
+    await sleep(700);
+    m = await sent(page, wsMode);
+    check('A1 Mac 確認文字之後才送 Enter', m.filter((x) => x.t === 'key' && x.k === 'enter').length === 1, JSON.stringify(m));
+    await sleep(300);
+    check('A1 兩步都確認了才顯示「已送出」', /已送出「繼續」/.test(await page.textContent('#toast')), await page.textContent('#toast'));
+    const log = macLog().slice(logBefore).filter((l) => /^(type|key) /.test(l));
+    const iText = log.findIndex((l) => l.startsWith('type') && l.includes('繼續'));
+    const iEnter = log.findIndex((l, i) => i > iText && /^key 36 /.test(l));   // 36 = Return
+    check('A1 Mac 的 log：先打「繼續」，再按 Enter', iText >= 0 && iEnter > iText, JSON.stringify(log));
+
+    // the Mac refuses the text: no ⏎, and the page says why
+    wsMode.fn = (dir, m2, api) => {
+      if (dir === 'up' && m2.t === 'text' && m2.s === '繼續') { api.toPage({ t: 'ack', id: m2.id, ok: false, err: 'refused' }); return 'handled'; }
+      return null;
+    };
+    await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+    await tapQuick(page, '繼續');
+    await sleep(800);
+    m = await sent(page, wsMode);
+    check('A2 Mac 拒絕文字（負 ACK）→ 沒有送 Enter', m.some((x) => x.t === 'text') && !m.some((x) => x.t === 'key'), JSON.stringify(m));
+    check('A2 不顯示「已送出」，並說明沒有按 Enter', !/已送出/.test(await page.textContent('#toast')) && /沒有按 Enter/.test(await page.textContent('#banner')),
+      JSON.stringify({ toast: await page.textContent('#toast'), banner: await page.textContent('#banner') }));
+
+    // the connection drops before the text's ack: no ⏎, now or after the reconnect
+    wsMode.fn = (dir, m2, api) => {
+      if (dir === 'up' && m2.t === 'text' && m2.s === '繼續') { setTimeout(() => api.close(), 100); return 'handled'; }
+      return null;
+    };
+    await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+    await tapQuick(page, '繼續');
+    await sleep(300);
+    wsMode.fn = null;
+    await page.waitForFunction(() => document.getElementById('dot').classList.contains('ready'), null, { timeout: 15000 });
+    await sleep(800);
+    m = await sent(page, wsMode);
+    check('A3 文字確認前斷線 → 斷線前後都沒有送 Enter', m.some((x) => x.t === 'text' && x.s === '繼續') && !m.some((x) => x.t === 'key' && x.k === 'enter'), JSON.stringify(m));
+    check('A3 不顯示「已送出」', !/已送出/.test(await page.textContent('#toast')));
+    check('A 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- B. 注音 composing, then a text shortcut ----------------
+  if (want('B')) {
+    const { ctx, page, errors } = await phone();
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    await sent(page);
+    await page.evaluate(() => window.__composeStart('ㄋㄧˇ'));
+    await sleep(200);
+    await tapQuick(page, '/指令');
+    await sleep(300);
+    await page.evaluate(() => window.__composeEnd('ㄋㄧˇ', '你'));
+    await sleep(1200);
+    const m = (await sent(page)).filter((x) => x.t === 'text');
+    const order = m.map((x) => x.s);
+    const iNi = order.findIndex((s) => s.includes('你'));
+    const iSlash = order.indexOf('/');
+    check('B 注音還在組字時點「/指令」→ 先送選好的「你」，再送「/」', iNi >= 0 && iSlash > iNi, JSON.stringify(order));
+    check('B 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- C. a damaged 4.5 layout ----------------
+  if (want('C')) {
+    const layout = JSON.stringify({ version: 2, input: ['constructor', 'k:enter'], keys: ['__proto__', 'k:escape', 'c:cmd+c'], side: ['toString'] });
+    const shortcuts = JSON.stringify({ version: 1, items: [{ id: 'aa', label: '我的', key: 'k', mods: ['cmd'] }] });
+    const { ctx, page, errors, ready } = await phone({ stored: { layout, shortcuts } });
+    const n = await page.$$eval('#keyStrip .q-item', (els) => els.length).catch(() => 0);
+    check('C 壞掉的 4.5 版面（含 constructor）：頁面照常開、連上、有快捷鍵列', ready && n > 0 && !errors.length, JSON.stringify({ ready, n, errors }));
+    check('C 4.5 的資料原樣保留', (await ls(page, 'layout')) === layout && (await ls(page, 'shortcuts')) === shortcuts);
+    await ctx.close();
+  }
+
+  // ---------------- D. pkm.quick damaged; storage that refuses ----------------
+  if (want('D')) {
+    const raw = '{"version":1,"items":[{"kind":"text",';
+    const { ctx, page, errors } = await phone({ stored: { quick: raw } });
+    check('D1 存著的快捷鍵壞掉：開頁後原值沒被覆寫', (await ls(page, 'quick')) === raw);
+    await page.tap('#quickEditBtn');
+    await sleep(200);
+    const banner = await page.evaluate(() => { const d = document.getElementById('quickDamaged'); return d && !d.hidden ? d.textContent : null; });
+    check('D1 編輯器說明讀不懂、原資料沒動，並有「改用這一列」', banner && /讀不懂/.test(banner) && /改用這一列/.test(banner), String(banner));
+    await page.evaluate(() => document.querySelector('[data-add-all="edit"]')?.click());
+    await sleep(200);
+    check('D1 沒按「改用這一列」前，修改不會寫入', (await ls(page, 'quick')) === raw);
+    await page.evaluate(() => document.getElementById('quickAdopt')?.click());
+    await sleep(200);
+    check('D1 按「改用這一列」→ 原值另存一份（pkm.quick.bak），之後才存新的一排', (await ls(page, 'quick.bak')) === raw && JSON.parse(await ls(page, 'quick')).version === 1);
+    check('D1 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  if (want('D')) {
+    const { ctx, page, errors } = await phone();
+    const before = await ls(page, 'quick');
+    await page.evaluate(() => {   // the phone's storage is full from now on
+      const orig = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (k === 'pkm.quick') throw new DOMException('full', 'QuotaExceededError'); return orig.call(this, k, v); };
+    });
+    await page.tap('#quickEditBtn');
+    await sleep(200);
+    const n0 = await page.$$eval('#quickList li[data-id]', (els) => els.length);
+    await page.evaluate(() => document.querySelector('[data-add-all="edit"]')?.click());
+    await sleep(200);
+    const msg = await page.textContent('#quickMsg');
+    const n1 = await page.$$eval('#quickList li[data-id]', (els) => els.length);
+    check('D2 存不進去（空間滿）：編輯器說「存不起來」，清單沒有假裝加上去', /存不起來/.test(msg) && n1 === n0, JSON.stringify({ msg, n0, n1 }));
+    await page.evaluate(() => document.querySelector('#quickList li[data-id] .del')?.click());
+    await sleep(200);
+    const n2 = await page.$$eval('#quickList li[data-id]', (els) => els.length);
+    check('D2 刪除也一樣：存不進去就不刪', n2 === n0 && /存不起來/.test(await page.textContent('#quickMsg')), JSON.stringify({ n0, n2 }));
+    check('D2 存著的一排沒變（重開看到的就是編輯器顯示的）', (await ls(page, 'quick')) === before);
+    check('D2 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- E. a Batch draft put back: 送出 on screen ----------------
+  if (want('E')) {
+    const { ctx, page, errors, wsMode } = await phone({ route: true, stored: { settings: JSON.stringify({ mode: 'buffer' }) } });
+    await page.tap('#btnKeyboard');
+    await page.evaluate(() => window.__setKeyboard(330));
+    await sleep(200);
+    await page.evaluate(() => window.__type('草稿一'));
+    await sleep(200);
+    // 送出: the text leaves, and the connection drops before the Mac gets it — the page puts it back in the box
+    wsMode.fn = (dir, m, api) => {
+      if (dir === 'up' && m.t === 'text' && m.s === '草稿一') { setTimeout(() => api.close(), 50); return 'handled'; }
+      return null;
+    };
+    await page.tap('#sendBtn');
+    await sleep(200);
+    wsMode.fn = null;
+    await page.evaluate(() => { document.getElementById('input').blur(); window.__setKeyboard(0); });
+    await page.waitForFunction(() => document.getElementById('dot').classList.contains('ready'), null, { timeout: 15000 });
+    await sleep(800);
+    const box = await page.inputValue('#input');
+    const hit = await tappable(page, '#sendBtn');
+    check('E1 斷線沒送到的草稿放回框裡，鍵盤收著時「送出」在畫面上、點得到', box === '草稿一' && hit.ok, JSON.stringify({ box, hit }));
+    check('E1 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  if (want('E')) {
+    const probe = await phone();
+    const macVer = await probe.page.evaluate(() => window.pkmLink.mac && window.pkmLink.mac.ver);
+    await probe.ctx.close();
+    // the page as it comes back from following the Mac: the mark in the address, the draft kept in sessionStorage
+    const { ctx, page, errors } = await phone({ query: `?follow=1~${encodeURIComponent(macVer)}`, stored: { settings: JSON.stringify({ mode: 'buffer' }) }, session: { 'pkm.followDraft': '跟著 Mac 重新載入前的草稿' } });
+    const box = await page.inputValue('#input');
+    const hit = await tappable(page, '#sendBtn');
+    check('E2 跟著 Mac 重新載入後，草稿回到框裡，鍵盤收著時「送出」在畫面上、點得到', box === '跟著 Mac 重新載入前的草稿' && hit.ok, JSON.stringify({ box, hit }));
+    check('E2 沒有頁面錯誤', !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ---------------- F. drag lock while typing; reconnect and ⌄ while typing ----------------
+  for (const [name, landscape, kb] of !want('F') ? [] : [['直拿＋鍵盤', false, 330], ['橫拿打字（鍵盤收著）', true, 0], ['橫拿＋鍵盤', true, 180]]) {
+    const { ctx, page, errors } = await phone({ landscape });
+    await page.tap('#btnLock');
+    await sleep(150);
+    await page.tap('#btnKeyboard');
+    await page.evaluate((h) => window.__setKeyboard(h), kb);
+    await sleep(300);
+    await sent(page);
+    const lock = await tappable(page, '#lockChip');
+    const status = await tappable(page, '#statusBtn');
+    const close = await tappable(page, '#kbdClose');
+    check(`F ${name}：拖曳鎖定中打字，「放開」看得到、點得到`, lock.ok, JSON.stringify(lock));
+    check(`F ${name}：Mac 名稱（點一下重新連線）看得到、點得到`, status.ok, JSON.stringify(status));
+    check(`F ${name}：⌄（收鍵盤）看得到、點得到`, close.ok, JSON.stringify(close));
+    if (lock.ok) {
+      await page.tap('#lockChip');
+      await sleep(200);
+      const m = await sent(page);
+      check(`F ${name}：點「放開」→ 送出左鍵放開，鎖定解除`, m.some((x) => x.t === 'up' && x.b === 'left') && (await page.getAttribute('#btnLock', 'aria-pressed')) === 'false', JSON.stringify(m));
+    }
+    check(`F ${name}：沒有頁面錯誤`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+  await server.stop();
+}
+
+const pass = results.filter((r) => r.ok).length;
+mkdirSync(join(ROOT, 'design/evidence'), { recursive: true });
+writeFileSync(join(ROOT, `design/evidence/sofa14-review-${label}.json`), JSON.stringify({ web: label, pass, total: results.length, results }, null, 1));
+console.log(`${pass}/${results.length} ${pass === results.length ? 'PASS' : 'FAIL'}`);
+process.exit(pass === results.length ? 0 : 1);

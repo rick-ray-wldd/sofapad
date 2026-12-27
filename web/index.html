@@ -42,6 +42,8 @@
     <button id="statusBtn" class="status" data-i18n-aria="status.reconnect.aria">
       <span id="dot" class="dot"></span><span id="host"></span><span id="rtt" class="rtt"></span>
     </button>
+    <!-- drag lock on while typing (its round button is hidden then): one tap releases the Mac's left button -->
+    <button id="lockChip" class="chip lock-chip" data-i18n="btn.release" data-i18n-aria="lock.chip.aria"></button>
     <button id="kbdClose" class="round-s kbd-only" data-i18n-aria="kbd.close.aria"><svg><use href="#g-down"/></svg></button>
     <button id="settingsBtn" class="round-s" data-i18n-aria="settings.aria"><svg><use href="#g-gear"/></svg></button>
   </header>
@@ -156,6 +158,8 @@
         <button id="quickDone" class="chip" data-i18n="done"></button>
       </div>
       <p class="muted small" data-i18n="qe.help"></p>
+      <!-- the saved row could not be read (damaged, or saved by a newer SofaPad): shown, never overwritten unasked -->
+      <div id="quickDamaged" class="quick-damaged" hidden><p id="quickDamagedMsg" class="small"></p><button id="quickAdopt" class="chip" data-i18n="qe.adopt"></button></div>
       <ol id="quickList" class="quick-list"></ol>
       <div class="quick-msg"><p id="quickMsg" class="msg" role="status"></p><button id="quickUndo" class="chip" data-i18n="qe.undo" hidden></button></div>
       <button id="quickAdd" class="add-btn" data-i18n="qe.add"></button>

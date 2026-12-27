@@ -222,6 +222,13 @@ files. The screenshots were searched as bytes too. They show only what the page 
 Mac; the Mac's name in them is macOS's default "Mac mini", as in the 4.5.2 screenshots. The design mock
 (`design/sofa14/mock.html`) is a static page with made-up text.
 
+The commits' metadata was checked as well, not only their content: the author and committer of every 5.0.0 commit is
+the one identity (name and address) the earlier commits on the public main already carry, so pushing publishes no
+new name or address; the `Co-Authored-By` line in each message is Anthropic's public noreply address, which the public
+main's history already contains. The commit messages were searched with the same list as the files. After the review
+fixes (a second round of commits) the files, messages and metadata were searched again; the result is in the
+delivery record.
+
 ## 4.5.2 (2026-11-19)
 
 Before the 4.5.2 commits were handed over, all files they add or change since 4.5.1 (about 1,200 added lines: the page

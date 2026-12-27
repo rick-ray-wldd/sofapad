@@ -57,8 +57,8 @@ test('add, change (name, keys ↔ text), delete and put back, reorder — kept a
 
   // rename and change the content; a preset becomes Ray's own (no longer follows the language)
   const stop = q.items.find((x) => x.preset === 'stop');
-  const r = q.update(stop.id, { kind: 'keys', key: 'c', mods: ['ctrl'], label: '停' });
-  assert.match(r, /已經在快捷鍵列裡/, 'same keys as 中斷: refused');
+  const r = q.update(stop.id, { kind: 'keys', key: 'c', mods: ['ctrl'], label: '中斷' });
+  assert.match(r, /已經在快捷鍵列裡/, 'same keys and the same name as 中斷: refused');
   const r2 = q.update(stop.id, { kind: 'keys', key: 'escape', mods: [], label: '停' });
   assert.equal(r2.label, '停');
   assert.equal(r2.preset, undefined);
@@ -92,8 +92,8 @@ test('what cannot be saved: empty text, a key that does not exist, a duplicate, 
   setLang('zh');
   const q = new QuickStore(memoryStore());
   assert.equal(q.add({ kind: 'text', text: '' }), '文字不能是空的');
-  assert.equal(q.add({ kind: 'keys', key: 'nope' }), '這個按鍵組合不能用');
-  assert.equal(q.add({ kind: 'keys', key: 'a', mods: ['hyper'] }), '這個按鍵組合不能用');
+  assert.equal(q.add({ kind: 'keys', key: 'nope' }), '不認得的鍵（nope）');
+  assert.equal(q.add({ kind: 'keys', key: 'a', mods: ['hyper'] }), '修飾鍵只能是 ⌘ ⌥ ⌃ ⇧');
   assert.equal(q.add({ kind: 'keys', key: 'enter' }), '「送出」已經在快捷鍵列裡');
   assert.equal(q.add({ kind: 'cell', cell: 'x:caret' }), '「游標」已經在快捷鍵列裡', 'one cursor pad');
   for (let i = 0; q.items.length < MAX_ITEMS; i++) q.add({ kind: 'text', text: `t${i}` });
@@ -133,16 +133,16 @@ test('export and import: to another phone, and 4.x’s shortcut export', () => {
   const other = new QuickStore(memoryStore());
   other.reset();
   const r = other.importJSON(json, 'replace');
-  assert.deepEqual(r, { added: 9, skipped: 0 });
+  assert.deepEqual(r, { added: 9, skipped: 0, reasons: [] });
   assert.deepEqual(labels(other), labels(q));
   assert.deepEqual(other.items.map((x) => messages(x)), q.items.map((x) => messages(x)));
   // 4.x export: {app, type: 'shortcuts', items: [{label, key, mods}]}
   const old = JSON.stringify({ app: 'sofapad', type: 'shortcuts', version: 1, items: [{ label: '截圖', key: '4', mods: ['ctrl', 'shift', 'cmd'] }, { key: 'nope' }] });
-  assert.deepEqual(other.importJSON(old, 'append'), { added: 1, skipped: 1 });
+  assert.deepEqual(other.importJSON(old, 'append'), { added: 1, skipped: 1, reasons: ['第 2 個：不認得的鍵（nope）。'] });
   assert.equal(view(other.items.at(-1)).label, '截圖');
   assert.equal(other.importJSON('{').error, '不是正確的 JSON');
   const before = JSON.stringify(other.items);
-  assert.ok(other.importJSON('[{"key":"nope"}]', 'replace').error, 'a replace that brings nothing keeps the row');
+  assert.ok(other.importJSON('[{"key":"nope"}]', 'replace').error, 'a bare list is not a SofaPad export: refused');
   assert.equal(JSON.stringify(other.items), before);
 });
 
@@ -178,7 +178,8 @@ test('4.5.x, rows changed: every cell of the three rows in order, once, then own
   const q = new QuickStore(s);
   assert.equal(q.migrated, 'kept');
   // same content in the same order: ⏎ cursor esc [own ⌃⇧⌘4] ⌘C ⌘-arm ← ⌘V ⇧select, then the own one in no row (⌘⏎);
-  // the repeated esc and the custom one that was deleted (u:gone99) are not there; ⌃⇧⌘4 is the own one already
+  // the repeated esc and the custom one that was deleted (u:gone99) are not there; the unnamed built-in ⌃⇧⌘4 repeats
+  // the own named one (a repeat is a same content without a name of its own, or under the same name)
   const what = q.items.map((x) => (x.kind === 'cell' ? x.cell : view(x).detail));
   assert.deepEqual(what, ['⏎', 'x:caret', 'esc', '⌃⇧⌘4', '⌘C', 'm:cmd', '←', '⌘V', 'x:select', '⌘⏎']);
   assert.equal(view(q.items[3]).label, '截圖到剪貼簿', 'own name kept');
@@ -205,14 +206,15 @@ test('4.2’s key row (keyrow v1, never converted by 4.3+): kept in order, and k
   assert.equal(s.get('layout'), null, '4.3’s conversion is not written either');
 });
 
-test('a 4.2 key row never changed counts as untouched; a broken quick list is made again from the old data', () => {
+test('a 4.2 key row never changed counts as untouched; a broken quick list is shown as defaults and never overwritten', () => {
   setLang('zh');
   const untouched = JSON.stringify({ version: 1, items: ['k:escape', 'k:tab', 'k:backspace', 'k:enter', 'k:left', 'k:up', 'k:down', 'k:right', 'm:cmd', 'm:opt', 'm:ctrl', 'm:shift', 'k:space', 'k:forwarddelete'] });
   assert.equal(fromV45(memoryStore({ keyrow: untouched })).migrated, 'default');
   const s = memoryStore({ layout: LAYOUT_DEFAULT, quick: '{"version":1,' });
   const q = new QuickStore(s);
-  assert.equal(q.migrated, 'default');
+  assert.equal(q.damaged, 'damaged');
   assert.ok(q.isDefault());
+  assert.equal(s.get('quick'), '{"version":1,', 'the broken value is left as it was');
   // a saved list with junk in it: the junk is dropped, the rest stays
   const s2 = memoryStore({ quick: JSON.stringify({ version: 1, items: [{ id: 'x1', kind: 'keys', key: 'f5' }, { kind: 'keys', key: '??' }, { kind: 'cell', cell: 'x:caret' }, { kind: 'cell', cell: 'x:caret' }] }) });
   const q2 = new QuickStore(s2);
@@ -231,7 +233,7 @@ test('reset and isDefault; sameContent ignores names', () => {
   assert.ok(!sameContent({ kind: 'text', text: 'a', enter: true }, { kind: 'text', text: 'a', enter: false }));
 });
 
-test('4.5.x conversion keeps everything, even past 40 cells, and own shortcuts with the same keys once', () => {
+test('4.5.x conversion keeps everything, even past 40 cells; same keys under two names are two buttons, the same name once', () => {
   setLang('zh');
   // the default rows with F1–F12 added to the landscape panel (38 cells) and 3 own shortcuts, two of them ⌘K
   const fkeys = Array.from({ length: 12 }, (_, i) => `k:f${i + 1}`);
@@ -239,15 +241,127 @@ test('4.5.x conversion keeps everything, even past 40 cells, and own shortcuts w
   const layout = JSON.stringify({ ...d, side: [...d.side, ...fkeys] });
   const shortcuts = JSON.stringify({ version: 1, items: [
     { id: 'k1', label: '我的 K', key: 'k', mods: ['cmd'] }, { id: 'k2', label: '另一個 K', key: 'k', mods: ['cmd'] },
-    { id: 'm1', label: '我的', key: 'm', mods: ['ctrl', 'cmd'] }] });
+    { id: 'k3', label: '我的 K', key: 'k', mods: ['cmd'] }, { id: 'm1', label: '我的', key: 'm', mods: ['ctrl', 'cmd'] }] });
   const s = memoryStore({ layout, shortcuts });
   const q = new QuickStore(s);
   assert.equal(q.migrated, 'kept');
   const names = labels(q);
-  assert.equal(names.filter((x) => x === '我的 K').length, 1, 'same keys once, the first name');
-  assert.ok(!names.includes('另一個 K'));
+  assert.equal(names.filter((x) => x === '我的 K').length, 1, 'same keys and the same name: once');
+  assert.ok(names.includes('另一個 K'), 'same keys, another name: kept');
+  // and either can be renamed (no "already in the row" for a different name)
+  const other = q.items.find((x) => view(x).label === '另一個 K');
+  assert.equal(typeof q.update(other.id, { kind: 'keys', key: 'k', mods: ['cmd'], label: '第三個 K' }), 'object');
   assert.equal(names[names.length - 1], '我的', 'the last own shortcut is not cut off');
   assert.ok(q.items.length > 40, `${q.items.length} items`);
   assert.equal(s.get('layout'), layout);
   assert.equal(s.get('shortcuts'), shortcuts);
+});
+
+
+// ---- review round 1 (Codex): each of these failed before the fix ----
+
+test('R1-3 a damaged 4.5 layout with "constructor" / "__proto__" in it: no crash, defaults, old data untouched', () => {
+  setLang('zh');
+  const layout = JSON.stringify({ version: 2, input: ['constructor', 'k:enter'], keys: ['__proto__', 'toString', 'k:escape', 'c:cmd+c'], side: ['hasOwnProperty'] });
+  const s = memoryStore({ layout, shortcuts: OWN });
+  let q;
+  assert.doesNotThrow(() => { q = new QuickStore(s); });
+  assert.ok(q.items.length > 0);
+  const what = q.items.map((x) => (x.kind === 'cell' ? x.cell : view(x).detail));
+  assert.ok(what.includes('⏎') && what.includes('esc') && what.includes('⌘C'), what.join(' '));
+  assert.equal(s.get('layout'), layout, 'layout untouched');
+  assert.equal(s.get('shortcuts'), OWN, 'shortcuts untouched');
+  // anything else that throws while converting: the defaults, said once ('failed'), old data untouched
+  const written = new Map();
+  const q2 = new QuickStore({ get: (k) => { if (k === 'layout') throw new Error('storage gone'); return null; }, set: (k, v) => written.set(k, v), del() {} });
+  assert.deepEqual([...written.keys()], ['quick'], 'only the new row is written');
+  assert.equal(q2.migrated, 'failed');
+  assert.ok(q2.isDefault());
+});
+
+test('R1-5 a text shortcut cannot hold a newline, tab or other control character (form and import)', () => {
+  setLang('zh');
+  const q = new QuickStore(memoryStore());
+  for (const text of ['line1\nline2', 'a\tb', 'a\rb', 'x\u0007']) {
+    assert.match(String(q.add({ kind: 'text', text, enter: false })), /換行或 Tab/, JSON.stringify(text));
+  }
+  assert.equal(typeof q.add({ kind: 'text', text: 'one line', enter: false }), 'object');
+  const json = JSON.stringify({ app: 'sofapad', type: 'quick', version: 1, items: [{ kind: 'text', text: 'a\nb', enter: false }] });
+  const r = q.importJSON(json, 'append');
+  assert.equal(r.added, 0);
+  assert.match(r.reasons[0], /換行或 Tab/);
+});
+
+test('R1-6 4.5 rows never changed + an own named esc: the own one stays next to 停止 (names kept)', () => {
+  setLang('zh');
+  const shortcuts = JSON.stringify({ version: 1, items: [{ id: 'e1', label: '我的 Esc', key: 'escape', mods: [] }, { id: 'c1', label: '中斷程式', key: 'c', mods: ['ctrl'] }] });
+  const q = new QuickStore(memoryStore({ layout: LAYOUT_DEFAULT, shortcuts }));
+  const names = labels(q);
+  assert.ok(names.includes('停止') && names.includes('我的 Esc'), names.join(' '));
+  assert.ok(names.includes('中斷') && names.includes('中斷程式'), names.join(' '));
+  // an unnamed repeat is still one too many; a different name is another button
+  assert.match(String(q.add({ kind: 'keys', key: 'escape', mods: [] })), /已經在快捷鍵列裡/);
+  assert.equal(typeof q.add({ kind: 'keys', key: 'escape', mods: [], label: '關掉' }), 'object');
+});
+
+test('R1-7 import: only SofaPad exports of a known version; booleans, lengths and lone letters checked, nothing cut', () => {
+  setLang('zh');
+  const q = new QuickStore(memoryStore());
+  const n = q.items.length;
+  const wrap = (items, extra = {}) => JSON.stringify({ app: 'sofapad', type: 'quick', version: 1, ...extra, items });
+  assert.equal(q.importJSON(JSON.stringify({ items: [{ kind: 'text', text: 'x' }] }), 'replace').error, '這不是 SofaPad 匯出的快捷鍵');
+  assert.equal(q.importJSON(JSON.stringify({ app: 'other', type: 'quick', version: 1, items: [{ kind: 'text', text: 'x' }] })).error, '這不是 SofaPad 匯出的快捷鍵');
+  assert.match(q.importJSON(wrap([{ kind: 'text', text: 'x' }], { version: 2 })).error, /第 2 版/);
+  assert.equal(q.items.length, n, 'nothing replaced');
+  let r = q.importJSON(wrap([{ kind: 'text', text: 'yes', enter: 'false' }]));
+  assert.equal(r.added, 0);
+  assert.match(r.reasons[0], /true 或 false/, '"false" (a string) is not false');
+  const long = '😀'.repeat(1001);   // 2002 UTF-16 units: refused, not cut in the middle of an emoji
+  r = q.importJSON(wrap([{ kind: 'text', text: long, enter: false }]));
+  assert.equal(r.added, 0);
+  assert.match(r.reasons[0], /文字太長（2002 個字/);
+  r = q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }]));
+  assert.equal(r.added, 0);
+  assert.match(r.reasons[0], /需要|修飾|⌘/, r.reasons[0]);
+  r = q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }, { kind: 'text', text: 'ok', enter: true }]), 'replace');
+  assert.ok(r.error, 'replace with one bad entry: refused as a whole');
+  assert.equal(q.items.length, n);
+  assert.equal(q.add({ kind: 'text', text: 'x'.repeat(2001), enter: false }), '文字太長（2001 個字，最多 2000 個）', 'the form: the same rule');
+  assert.equal(q.add({ kind: 'keys', key: 'q', mods: [] }), q.importJSON(wrap([{ kind: 'keys', key: 'q', mods: [] }])).reasons[0].replace(/^第 1 個：|。$/g, ''), 'form and import: the same words');
+});
+
+test('R1-8 pkm.quick damaged or from a newer version: never overwritten; edits refused until「改用這一列」keeps a copy', () => {
+  setLang('zh');
+  for (const [raw, kind] of [['{"version":1,', 'damaged'], [JSON.stringify({ version: 2, items: [{ kind: 'future' }], extra: 1 }), 'newer']]) {
+    const s = memoryStore({ quick: raw, layout: LAYOUT_DEFAULT });
+    const q = new QuickStore(s);
+    assert.equal(q.damaged, kind);
+    assert.ok(q.isDefault(), 'shown with the defaults');
+    assert.equal(s.get('quick'), raw, 'not overwritten on start');
+    assert.match(String(q.add({ kind: 'text', text: 'x', enter: false })), /改用這一列/);
+    assert.ok(!q.moveTo(0, 1));
+    assert.equal(s.get('quick'), raw, 'not overwritten by an edit');
+    assert.ok(q.adopt());
+    assert.equal(s.get('quick.bak'), raw, 'a copy kept');
+    assert.equal(JSON.parse(s.get('quick')).version, 1);
+    assert.equal(typeof q.add({ kind: 'text', text: 'x', enter: false }), 'object');
+  }
+});
+
+test('R1-8 a write the phone refuses (storage full): the change is undone and the error says so', () => {
+  setLang('zh');
+  const s = memoryStore();
+  const q = new QuickStore(s);
+  const saved = s.get('quick');
+  const before = JSON.stringify(q.items);
+  s.set = () => false;   // what the page's wrapper says when localStorage throws (quota)
+  assert.match(String(q.add({ kind: 'text', text: 'x', enter: false })), /存不起來/);
+  assert.equal(JSON.stringify(q.items), before, 'add undone');
+  assert.ok(!q.moveTo(0, 2));
+  assert.match(q.error, /存不起來/);
+  assert.equal(JSON.stringify(q.items), before, 'reorder undone');
+  assert.equal(q.remove(q.items[0].id), null);
+  assert.equal(JSON.stringify(q.items), before, 'delete undone');
+  assert.ok(!q.reset() || q.isDefault());
+  assert.equal(s.get('quick'), saved, 'the saved row is what it was: a reload shows what the editor shows');
 });

@@ -46,6 +46,7 @@ export class Link {
     this.sid = randomId();
     this.nextId = 1;
     this.pending = []; // text/keys sent and not acked yet, in order
+    this.waiters = new Map(); // id → resolve, for sendAcked (one step that waits for the last one's ack)
     this.ws = null;
     this.state = 'offline';
     this.backoff = 300;
@@ -92,6 +93,7 @@ export class Link {
       if (this.ws !== ws) return;
       this.ws = null;
       clearInterval(this.pingTimer);
+      this.dropWaiters('closed');
       if (ev && ev.code === 4409) {
         this.setState('offline', { reason: 'replaced' });
         return; // another phone took over; don't fight it
@@ -118,6 +120,7 @@ export class Link {
     this.ws = null;
     clearInterval(this.pingTimer);
     try { if (dead) dead.close(); } catch { /* already gone */ }
+    this.dropWaiters('closed');
     this.setState('offline', { reason });
     this.scheduleReconnect();
   }
@@ -139,6 +142,7 @@ export class Link {
       this.ws = null;
       clearInterval(this.pingTimer);
       try { dead.close(); } catch { /* already gone */ }
+      this.dropWaiters('closed');
     }
     if (!this.ws) this.connect();
   }
@@ -176,6 +180,27 @@ export class Link {
     return msg.id;
   }
 
+  /**
+   * Like sendReliable, and says how it went: {ok:true} when the Mac acked it, {ok:false, err} when it refused it
+   * ('locked', 'late'…), when it could not go ('notsent') or when the connection closed before the ack ('closed').
+   * Used where the next step must only happen after this one was typed on the Mac, on the same connection
+   * (a text shortcut's ⏎ after its text).
+   */
+  sendAcked(obj) {
+    return new Promise((resolve) => {
+      const id = this.sendReliable(obj);
+      if (id == null) { resolve({ ok: false, err: 'notsent' }); return; }
+      this.waiters.set(id, resolve);
+    });
+  }
+
+  /** Every step still waiting for an ack is answered 'closed': its ack, if any, can't come on this connection. */
+  dropWaiters(err = 'closed') {
+    const w = [...this.waiters.values()];
+    this.waiters.clear();
+    for (const resolve of w) resolve({ ok: false, err });
+  }
+
   /** Text/keys sent and not acked yet. */
   get inFlight() { return this.pending.length; }
 
@@ -199,6 +224,7 @@ export class Link {
     this.ws = null;
     clearInterval(this.pingTimer);
     try { if (ws) ws.close(); } catch { /* already gone */ }
+    this.dropWaiters('closed');
     this.setState('incompatible', { page: PROTOCOL.speaks, ...info });
     clearTimeout(this.retryTimer);
     if (!this.stopped) this.retryTimer = setTimeout(() => this.connect(), this.incompatibleRetryMs);
@@ -249,6 +275,7 @@ export class Link {
         const skipped = new Set(restarted ? [] : m.skipped || []);   // arrived too late, not typed
         const lost = this.pending.filter((p) => p.msg.id > last || skipped.has(p.msg.id)).map((p) => p.msg);
         this.pending = [];
+        this.dropWaiters('closed');   // acks of the last connection never come on this one
         this.setState('ready', { ...m, reconnected });
         if (lost.length) this.onEvent({ t: 'undelivered', items: lost, restarted });
         clearInterval(this.pingTimer);
@@ -274,6 +301,8 @@ export class Link {
           m.latency = performance.now() - p.sentAt;
           if (m.ok === false && m.err === 'late') { this.onEvent({ t: 'undelivered', items: [p.msg], late: m.late }); }
         }
+        const w = this.waiters.get(m.id);
+        if (w) { this.waiters.delete(m.id); w(m.ok === false ? { ok: false, err: m.err || 'refused' } : { ok: true }); }
         this.onEvent(m);
         if (this.pending.length === 0) this.onEvent({ t: 'drained' });
         return;

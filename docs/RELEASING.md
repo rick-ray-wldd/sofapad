@@ -40,7 +40,9 @@ mac/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account sofapad -x ~/De
 
 1. Write `docs/release/<version>.md`: English, then a line with `---`, then Chinese (the update window shows the half
    in the Mac's language, without its "Download and install" part). Add `## <version> (date)` to `CHANGELOG.md`.
-   Update the README and `docs/INSTALL.md`. Commit.
+   Update the README and `docs/INSTALL.md`. Commit. (The README's download links, "Latest version" and version
+   examples and INSTALL's file names stay on the published version until the new zip is on GitHub: switch them in
+   the commit that goes with the release, not before.)
 2. Run, from the repository folder:
 
    ```bash
@@ -48,7 +50,7 @@ mac/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account sofapad -x ~/De
    ```
 
    It: (1) sets the version in `VERSION`, `BuildInfo.swift` and `web/js/version.js`; (2) runs `swift test`, the JS
-   unit tests and four browser suites (`tools/v2-browser.mjs`, `tools/sofa12-follow.mjs`, `tools/sofa13-typing.mjs`, `tools/sofa14-remote.mjs`; they need
+   unit tests and five browser suites (`tools/v2-browser.mjs`, `tools/sofa12-follow.mjs`, `tools/sofa13-typing.mjs`, `tools/sofa14-remote.mjs`, `tools/sofa14-review.mjs`; they need
    `(cd tools && npm ci)` once); (3) builds and signs `dist/SofaPad.app`; (4) notarizes it (phase 2 only);
    (5) packages `dist/release/SofaPad-<version>-macOS.zip` and its `.sha256`; (6) signs the zip with the Keychain key,
    writes `dist/release/appcast.xml` with the release notes in both languages, signs it, and checks both signatures

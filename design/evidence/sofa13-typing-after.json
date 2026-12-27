@@ -362,26 +362,32 @@
    },
    "controls": {
     "x": 0,
-    "y": 0,
+    "y": 36,
     "w": 297,
-    "h": 170,
+    "h": 134,
     "bottom": 170
    },
    "input": {
     "x": 63,
-    "y": 4,
+    "y": 40,
     "w": 172,
     "h": 44,
-    "bottom": 48
+    "bottom": 84
    },
    "keys": {
     "x": 10,
-    "y": 54,
+    "y": 90,
     "w": 277,
-    "h": 116,
+    "h": 80,
     "bottom": 170
    },
-   "bar": null,
+   "bar": {
+    "x": 0,
+    "y": 0,
+    "w": 297,
+    "h": 36,
+    "bottom": 36
+   },
    "sideHead": null,
    "inputWraps": false
   }

@@ -56,8 +56,41 @@ export function fromCellId(id, customItems = []) {
   const d = describeCell(id, customItems);
   if (!d) return null;
   if (d.kind === 'caret' || d.kind === 'select' || d.kind === 'mod') return { kind: 'cell', cell: id };
+  if (!Array.isArray(d.mods) || typeof d.k !== 'string') return null;
   if (d.kind === 'custom') return { kind: 'keys', key: d.k, mods: d.mods.slice(), label: d.name };
   return { kind: 'keys', key: d.k, mods: d.mods.slice() };
+}
+
+/** Control characters (newline, tab…): the Mac's typing mode turns \n and \t into real Return / Tab presses. */
+const CONTROL = /[\u0000-\u001f\u007f]/;
+/** A key that types a character: on its own it would type into the Mac, so it needs a modifier (as the form says). */
+export const needsModifier = (key, mods) => mods.length === 0 && /^[a-z0-9]$/.test(key);
+
+/**
+ * The strict check for what Ray adds, changes or imports (the form, import): the reason when it cannot be used,
+ * else null. Nothing is cut short or guessed: a text over MAX_TEXT, a name over MAX_LABEL, `enter` that is not
+ * true / false, a newline or tab in a text, a lone letter without a modifier are refused with a reason.
+ */
+export function problem(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return t('quick.bad.item');
+  if (raw.label != null && typeof raw.label !== 'string') return t('quick.bad.label');
+  if (typeof raw.label === 'string' && raw.label.trim().length > MAX_LABEL) return t('quick.bad.labelLong', { n: MAX_LABEL });
+  const kind = raw.kind || (raw.key != null ? 'keys' : null);
+  if (kind === 'keys') {
+    if (typeof raw.key !== 'string' || !ALL_KEYS.includes(raw.key.toLowerCase())) return t('quick.bad.key', { key: String(raw.key) });
+    if (raw.mods != null && (!Array.isArray(raw.mods) || raw.mods.some((m) => !MOD_IDS.includes(m)))) return t('quick.bad.mods');
+    if (needsModifier(raw.key.toLowerCase(), raw.mods || [])) return t('ed.needMod');
+    return null;
+  }
+  if (kind === 'text') {
+    if (typeof raw.text !== 'string' || raw.text === '') return t('quick.err.text');
+    if (raw.text.length > MAX_TEXT) return t('quick.bad.textLong', { len: raw.text.length, n: MAX_TEXT });
+    if (CONTROL.test(raw.text)) return t('quick.bad.control');
+    if (raw.enter != null && typeof raw.enter !== 'boolean') return t('quick.bad.enter');
+    return null;
+  }
+  if (kind === 'cell') return typeof raw.cell === 'string' && CELLS.has(raw.cell) ? null : t('quick.bad.cell');
+  return t('quick.bad.kind', { kind: String(raw.kind) });
 }
 
 /** Checks and cleans one item; null when it cannot be used. Unknown fields are dropped. */
@@ -119,6 +152,15 @@ export function sameContent(a, b) {
   return a.cell === b.cell;
 }
 
+/**
+ * Is `b` (the one being added) a repeat of `a`? The same content, and either no name of its own or the same name.
+ * A different name Ray gave makes another button: 4.5's own "我的 Esc" next to the built-in 停止 (esc) stays; an
+ * unnamed esc next to 停止 is one too many.
+ */
+export function sameItem(a, b) {
+  return sameContent(a, b) && (!b.label || view(a).label === view(b).label);
+}
+
 const builtinName = (key, mods) => {
   const s = BUILTIN_GROUPS.flatMap((g) => g.items).find((x) => x.key === key && x.mods.join() === MOD_IDS.filter((m) => mods.includes(m)).join());
   return s ? s.label : null;
@@ -167,9 +209,9 @@ export function catalog() {
   return groups;
 }
 
-function dedupe(list) {
+function dedupe(list, same = sameContent) {
   const out = [];
-  for (const it of list) if (!out.some((x) => sameContent(x, it))) out.push(it);
+  for (const it of list) if (!out.some((x) => same(x, it))) out.push(it);
   return out;
 }
 
@@ -189,16 +231,17 @@ export function fromV45(store) {
   const custom = new ShortcutStore(ro);
   const hadRows = store.get('layout') != null || store.get('keyrow') != null;
   const layout = new LayoutStore(ro, () => custom.items);
-  // once each: 4.5 let two own shortcuts have the same keys; 5.0 keeps the first (its name)
+  // each button once: the same keys under another name is another button (4.5's own "我的 Esc" next to 停止 esc);
+  // the same keys under the same name is one
   const ownAsItems = (skip = []) => dedupe(custom.items
-    .map((s) => ({ kind: 'keys', key: s.key, mods: s.mods.slice(), label: s.label })))
-    .filter((s) => !skip.some((x) => sameContent(x, s)));
+    .map((s) => ({ kind: 'keys', key: s.key, mods: s.mods.slice(), label: s.label })), sameItem)
+    .filter((s) => !skip.some((x) => sameItem(x, s)));
   if (!hadRows || layout.isDefault()) {
     const items = copyDefaults();
     for (const s of ownAsItems(items)) items.push({ id: newId(), ...normalize(s) });
     return { items: items.slice(0, MAX_ITEMS), migrated: hadRows || custom.items.length ? 'default' : 'new' };
   }
-  const list = dedupe(ROWS.flatMap((r) => layout.ids(r)).map((id) => fromCellId(id, custom.items)).filter(Boolean));
+  const list = dedupe(ROWS.flatMap((r) => layout.ids(r)).map((id) => fromCellId(id, custom.items)).filter(Boolean), sameItem);
   for (const s of ownAsItems(list)) list.push(s);
   return { items: list.slice(0, MAX_ITEMS).map((x) => ({ id: newId(), ...normalize(x) })), migrated: 'kept' };
 }
@@ -211,18 +254,44 @@ export class QuickStore {
     this.load();
   }
 
+  /**
+   * Three cases: nothing saved yet (made once from 4.5.x's data, or the defaults); our version 1; anything else
+   * (damaged, or saved by a newer SofaPad). Then the row is shown with the defaults and the saved value is left as
+   * it is — nothing is written until Ray chooses「改用這一列」(adopt), which keeps a copy in `<key>.bak` first.
+   * 4.5.x data that cannot be read (damaged) gives the defaults, with migrated 'failed'; it is never written either.
+   */
   load() {
-    let data = null;
-    try { data = JSON.parse(this.store.get(this.key) || 'null'); } catch { data = null; }
+    const raw = this.store.get(this.key);
     this.migrated = null;
-    if (data && data.version === 1 && Array.isArray(data.items)) {
+    this.damaged = null;
+    this.raw = raw;
+    this.error = null;
+    if (raw == null) {
+      let r;
+      try { r = fromV45(this.store); } catch { r = { items: copyDefaults(), migrated: 'failed' }; }
+      this.items = r.items;
+      this.migrated = r.migrated;
+      if (!this.save()) this.error = t('quick.err.save');
+      return;
+    }
+    let data;
+    try { data = JSON.parse(raw); } catch { data = undefined; }
+    if (data && typeof data === 'object' && data.version === 1 && Array.isArray(data.items)) {
       this.items = this.clean(data.items);
       return;
     }
-    const r = fromV45(this.store);
-    this.items = r.items;
-    this.migrated = r.migrated;
-    this.save();
+    this.damaged = data && typeof data === 'object' && typeof data.version === 'number' && data.version > 1 ? 'newer' : 'damaged';
+    this.items = copyDefaults();
+  }
+
+  /** Damaged / newer saved row: keep a copy of it, then this row is saved from now on. @returns false if not saved */
+  adopt() {
+    if (!this.damaged) return true;
+    if (this.store.set(`${this.key}.bak`, this.raw) === false) { this.error = t('quick.err.save'); return false; }
+    this.damaged = null;
+    if (!this.save()) { this.error = t('quick.err.save'); return false; }
+    this.error = null;
+    return true;
   }
 
   /** Valid items only, each id once, one cursor pad and one select switch at most. */
@@ -242,8 +311,22 @@ export class QuickStore {
     return out.slice(0, MAX_ITEMS);
   }
 
+  /** @returns whether it is on the phone now (false: storage full or blocked, or the saved row is not ours yet) */
   save() {
-    this.store.set(this.key, JSON.stringify({ version: 1, items: this.items }));
+    if (this.damaged) return false;
+    return this.store.set(this.key, JSON.stringify({ version: 1, items: this.items })) !== false;
+  }
+
+  /**
+   * After a change: saved, or the change is undone and `error` says why (nothing looks done that a reload would
+   * take back). `before` is the list as it was.
+   */
+  persist(before) {
+    if (this.damaged) { this.items = before; this.error = t(this.damaged === 'newer' ? 'quick.err.newer' : 'quick.err.damaged'); return false; }
+    if (this.save()) { this.error = null; return true; }
+    this.items = before;
+    this.error = t('quick.err.save');
+    return false;
   }
 
   get(id) { return this.items.find((x) => x.id === id) || null; }
@@ -255,68 +338,83 @@ export class QuickStore {
 
   /** @returns the new item, or why not (a sentence) */
   add(raw, at = this.items.length) {
+    this.error = null;
+    const why = problem(raw);
+    if (why) return why;
     const s = normalize(raw);
     if (!s) return t(raw && raw.kind === 'text' ? 'quick.err.text' : 'quick.err.keys');
     if (this.items.length >= MAX_ITEMS) return t('quick.err.full', { n: MAX_ITEMS });
-    const dup = this.items.find((x) => sameContent(x, s));
+    const dup = this.items.find((x) => sameItem(x, s));
     if (dup) return t('quick.err.there', { label: view(dup).label });
+    const before = this.items.slice();
     const item = { id: newId(), ...s };
     this.items.splice(Math.max(0, Math.min(at, this.items.length)), 0, item);
-    this.save();
-    return item;
+    return this.persist(before) ? item : this.error;
   }
 
-  /** Several at once (a catalogue group): the ones already there are skipped. */
-  addAll(list) {
+  /**
+   * Several at once. A catalogue group (built-ins, no names of their own): what has the same content is skipped.
+   * `byName` (an import, every entry named): only the same content under the same name is skipped.
+   */
+  addAll(list, { byName = false } = {}) {
+    this.error = null;
+    const before = this.items.slice();
+    const same = byName ? sameItem : sameContent;
     let added = 0;
     let skipped = 0;
     for (const raw of list) {
       const s = normalize(raw);
-      if (!s || this.items.length >= MAX_ITEMS || this.items.some((x) => sameContent(x, s))) { skipped++; continue; }
+      if (!s || this.items.length >= MAX_ITEMS || this.items.some((x) => same(x, s))) { skipped++; continue; }
       this.items.push({ id: newId(), ...s });
       added++;
     }
-    if (added) this.save();
+    if (added && !this.persist(before)) return { added: 0, skipped: list.length, error: this.error };
     return { added, skipped };
   }
 
   /** Changes an item (name, kind, keys or text); a preset item edited becomes Ray's own. */
   update(id, raw) {
+    this.error = null;
     const i = this.items.findIndex((x) => x.id === id);
     if (i < 0) return t('quick.err.missing');
+    const why = problem(raw);
+    if (why) return why;
     const s = normalize(raw);
     if (!s) return t(raw && raw.kind === 'text' ? 'quick.err.text' : 'quick.err.keys');
-    const dup = this.items.find((x, j) => j !== i && sameContent(x, s));
+    const dup = this.items.find((x, j) => j !== i && sameItem(x, s));
     if (dup) return t('quick.err.there', { label: view(dup).label });
+    const before = this.items.slice();
     this.items[i] = { id, ...s };
-    this.save();
-    return this.items[i];
+    return this.persist(before) ? this.items[i] : this.error;
   }
 
-  /** @returns the removed item and where it was (for「復原」), or null */
+  /** @returns the removed item and where it was (for「復原」), or null (then `error` says why, if it was storage) */
   remove(id) {
+    this.error = null;
     const index = this.items.findIndex((x) => x.id === id);
     if (index < 0) return null;
+    const before = this.items.slice();
     const [item] = this.items.splice(index, 1);
-    this.save();
-    return { item, index };
+    return this.persist(before) ? { item, index } : null;
   }
 
   /** Puts a removed item back where it was. */
   restore({ item, index }) {
-    if (this.items.length >= MAX_ITEMS || this.items.some((x) => x.id === item.id || sameContent(x, item))) return false;
+    this.error = null;
+    if (this.items.length >= MAX_ITEMS || this.items.some((x) => x.id === item.id || sameItem(x, item))) return false;
+    const before = this.items.slice();
     this.items.splice(Math.min(index, this.items.length), 0, item);
-    this.save();
-    return true;
+    return this.persist(before);
   }
 
   moveTo(from, to) {
+    this.error = null;
     const n = this.items.length;
     if (from < 0 || from >= n || to < 0 || to >= n || from === to) return false;
+    const before = this.items.slice();
     const [it] = this.items.splice(from, 1);
     this.items.splice(to, 0, it);
-    this.save();
-    return true;
+    return this.persist(before);
   }
 
   move(id, delta) {
@@ -325,8 +423,10 @@ export class QuickStore {
   }
 
   reset() {
+    this.error = null;
+    const before = this.items.slice();
     this.items = copyDefaults();
-    this.save();
+    return this.persist(before);
   }
 
   isDefault() {
@@ -349,21 +449,42 @@ export class QuickStore {
   }
 
   /**
-   * Imports our export, a bare array, or 4.x's shortcut export ({label, key, mods}). 'append' skips what is already
-   * there; 'replace' replaces the whole row. Invalid entries are skipped and counted.
-   * @returns {{added:number, skipped:number, error?:string}}
+   * Imports SofaPad's own exports only: this row's ({app:'sofapad', type:'quick', version:1}) and 4.x's shortcut
+   * list ({app:'sofapad', type:'shortcuts', version:1}: {label, key, mods}). Anything else, or another version, is
+   * refused with the reason. Each entry gets the same check as the form (problem()); nothing is cut short.
+   * 'append' adds the good entries and says why each other one was skipped (the same content under the same name is
+   * already there); 'replace' replaces the row only when every entry is good.
+   * @returns {{added:number, skipped:number, error?:string, reasons:string[]}}
    */
   importJSON(text, mode = 'append') {
+    this.error = null;
+    const fail = (error) => ({ added: 0, skipped: 0, error, reasons: [] });
     let data;
-    try { data = JSON.parse(text); } catch { return { added: 0, skipped: 0, error: t('sc.err.json') }; }
-    const list = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : null;
-    if (!list) return { added: 0, skipped: 0, error: t('sc.err.items') };
-    const keep = this.items;
-    if (mode === 'replace') this.items = [];
-    const r = this.addAll(list.map((x) => (x && typeof x === 'object' ? { ...x, preset: undefined } : x)));
-    if (mode === 'replace' && r.added === 0) { this.items = keep; return { ...r, error: t('sc.err.items') }; }
-    this.items = this.clean(this.items);
-    this.save();
-    return r;
+    try { data = JSON.parse(text); } catch { return fail(t('sc.err.json')); }
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.app !== 'sofapad'
+      || (data.type !== 'quick' && data.type !== 'shortcuts')) return fail(t('quick.bad.format'));
+    if (data.version !== 1) return fail(t('quick.bad.version', { v: String(data.version) }));
+    if (!Array.isArray(data.items) || !data.items.length) return fail(t('sc.err.items'));
+    const reasons = [];
+    const good = [];
+    data.items.forEach((x, i) => {
+      const raw = x && typeof x === 'object' && !Array.isArray(x) ? { ...x, preset: undefined } : x;
+      if (raw && data.type === 'shortcuts' && raw.kind == null) raw.kind = 'keys';
+      const why = problem(raw);
+      if (why) reasons.push(t('quick.bad.at', { n: i + 1, why }));
+      else good.push(raw);
+    });
+    if (mode === 'replace') {
+      if (reasons.length) return { added: 0, skipped: reasons.length, error: t('quick.bad.replace'), reasons };
+      const before = this.items.slice();
+      this.items = [];
+      const r = this.addAll(good, { byName: true });
+      if (r.error) { this.items = before; return { ...r, reasons }; }
+      this.items = this.clean(this.items);
+      if (!this.persist(before)) return { added: 0, skipped: good.length, error: this.error, reasons };
+      return { ...r, reasons };
+    }
+    const r = this.addAll(good, { byName: true });
+    return { ...r, skipped: r.skipped + reasons.length, reasons };
   }
 }

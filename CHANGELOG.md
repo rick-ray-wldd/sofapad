@@ -18,25 +18,46 @@ combination, a text, or a text followed by Enter; the cursor pad, ⇧ Select and
 rename, reorder (≡ drag), delete with undo, restore defaults, export / import (4.x exports accepted), all on the
 phone; saved in localStorage `pkm.quick`. Defaults for AI tools: Send ⏎, New line ⇧⏎, Stop esc, Interrupt ⌃C,
 Continue ("continue" + Enter), /command ("/"), Previous ↑, the cursor pad. The list adds, one by one or all at once,
-the AI set, 4.5.2's editing keys (⌘C ⌘V ⌘X ⌘Z ⇧⌘Z ⌘A ← ↑ ↓ →), 4.5.2's whole rows, and every key the Mac knows.
+the AI set, 4.5.2's editing keys (⌘C ⌘V ⌘X ⌘Z ⇧⌘Z ⌘A ← ↑ ↓ →), 4.5.2's whole rows, and the keys and shortcuts 4.5's
+row editor offered (not every key the Mac's KeyMap has: Caps Lock is not in the list).
 
 **From 4.5.x**: on first start the saved rows become the new row. Rows never changed: the AI set, then your own
 shortcuts. Rows changed: every cell of the text row, the key row and the landscape panel in that order, once each,
-then own shortcuts that were in no row. `pkm.layout`, `pkm.shortcuts` and `pkm.keyrow` are read and never written,
-so the 4.5 data stays as it was; a note says once what happened.
+then own shortcuts that were in no row. A repeat is the same keys without a name of its own or under the same name;
+the same keys under another name (an own "我的 Esc" next to Stop) is a second button. `pkm.layout`, `pkm.shortcuts`
+and `pkm.keyrow` are read and never written, so the 4.5 data stays as it was; a note says once what happened. 4.5
+data that cannot be read gives the default row (said once), never a page that does not start. The page follows the
+Mac app both ways: a 4.5.2 Mac app brings back the 4.5.2 page with its rows (`tools/sofa14-mixed.mjs`).
 
 Also: in Batch mode a draft keeps the text row on screen (Send is one tap away; an offline send shows its text
 stays). The latency is in ⚙︎, and next to the Mac's name only when over 150 ms. Gesture help and full screen (where
 the browser has it) moved into ⚙︎; landscape's collapsible side panel is gone (the trackpad already has about 63 %
 of the width beside the column). Dark background is black. 42 unused dictionary keys removed.
 
+**Text shortcuts and the saved row** (from a code review of the candidate): Enter after a text goes only once the Mac
+acked that text, on the same connection — refused, not sent or the connection gone: no Enter, no "Sent", and the page
+says so. A text shortcut tapped while the input method is still composing waits for the chosen characters. A text
+shortcut is one line: no newline, tab or other control character (the Mac's typing mode turns \n and \t into real
+Return / Tab, its paste mode does not). Form and import share one check (`problem()`): import takes SofaPad's own
+exports of version 1 only, refuses `enter` that is not a boolean, a text over 2,000 or a name over 24 characters
+(nothing cut), a letter without a modifier, and says why for each entry; replace only when every entry is good. A
+saved row that cannot be read (damaged, or a newer version) is shown as the defaults and left as it is until "Use
+this row" keeps a copy (`pkm.quick.bak`); a write the phone refuses (storage full) undoes the change and says so.
+A Batch draft put back in the box (dropped connection, the reload that follows the Mac) brings its row and Send back
+on screen. Drag lock on while typing: "Release" sits next to the Mac's name; typing sideways keeps the Mac's name
+(reconnect) and ⌄.
+
 No change to the Mac app or the protocol: a text shortcut is one acked `text` message, Enter one acked `key`.
 
-Tests: `web/test/quick.test.mjs` (12: defaults, messages, add / change / delete / undo / reorder / save, validation,
-the list, export / import, 4.5.x conversion with old data byte for byte, more than 40 items); `tools/sofa14-remote.mjs` (51, in the
-page); the browser suites follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
+Tests: `web/test/quick.test.mjs` (18: defaults, messages, add / change / delete / undo / reorder / save, validation,
+the list, export / import, 4.5.x conversion with old data byte for byte, more than 40 items, and the review's cases);
+`tools/sofa14-remote.mjs` (51, in the page); `tools/sofa14-review.mjs` (42: the review's cases in the page, with the
+connection routed through the test; `--web` runs them on another copy of the page — 24 of them fail on the page
+before the fixes); `tools/sofa14-mixed.mjs` (4.5.2 and 5.0 apps and pages, both ways); `SOFA14Tests.swift` (a text
+shortcut types the same in the Mac's typing and paste modes); `tools/e2e.mjs` makes its test keys in the new editor;
+the browser suites follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
 `tools/pkm23-layout.mjs` tested 4.x's row editor and ⌘ panel and are retired; `tools/release.sh` runs
-`tools/sofa14-remote.mjs` with the other browser suites.
+`tools/sofa14-remote.mjs` and `tools/sofa14-review.mjs` with the other browser suites.
 
 ## 4.5.2 (2026-11-19)
 

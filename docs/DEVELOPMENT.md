@@ -61,6 +61,10 @@ node tools/sofa13-typing.mjs [--label after|before] [--web DIR]   # 4.5.2: typin
 node tools/sofa14-remote.mjs                       # 5.0: the remote-style page and the shortcut row: what each kind sends, add / change /
                                                    # rename / ≡ touch drag / delete + undo / 4.5.2 editing keys / reset, pkm.quick kept, 4.5.x
                                                    # saved data converted with the old keys untouched, three layouts, English (design/screenshots/sofa14)
+node tools/sofa14-review.mjs [--web DIR]           # 5.0 review: text + ⏎ waits for the text's ack (refused / dropped: no ⏎), 注音
+                                                   # composing, damaged 4.5 data and pkm.quick, storage full, the draft's 送出, drag lock and
+                                                   # reconnect while typing; the connection routed through the test. --web: another copy of web/
+node tools/sofa14-mixed.mjs [--old REF]            # 4.5.2 and 5.0 apps and pages as they are, both ways (the old app built from a git archive)
 node tools/touch-area.mjs --label after [--web DIR]   # the trackpad's usable area with the keyboard replayed (run --web on a git archive for before)
 # Retired in 5.0 (they tested 4.x's row editor and ⌘ panel, which are gone; sofa14-remote covers the new editor,
 # the swipe-on-a-button check and the 4.5.x conversion): pkm31-keyrow.mjs, sofa8-layout.mjs, pkm23-layout.mjs.

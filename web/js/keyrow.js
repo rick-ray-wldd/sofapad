@@ -61,7 +61,8 @@ export function comboId(key, mods = []) {
  */
 export function describe(id, customItems = []) {
   if (typeof id !== 'string') return null;
-  if (SPECIAL[id]) {
+  // own properties only: a damaged saved row with 'constructor' or '__proto__' in it must not match Object's (I-review)
+  if (Object.hasOwn(SPECIAL, id)) {
     const x = SPECIAL[id];
     return { id, kind: x.kind, label: t(x.label), name: t(x.name) };
   }

@@ -26,7 +26,8 @@ keys = [e for e in events if e["e"] == "key"]
 CMD, OPT = 0x100000, 0x80000
 plain = "".join(k["chars"] for k in keys if not k.get("flags", 0) & CMD)
 # v2 ends with ⌘A + "v2 OK", which replaces everything typed before (PKM-2 run4)
-expected_text = "v2 OK" if v2 else "你好， Hello\n整段送出測試 OK"
+# 5.0: after 送出, the row's test keys: " +text" (text only), " +enter" (text, then Return), ⌥⌘K (no text)
+expected_text = "v2 OK" if v2 else "你好， Hello\n整段送出測試 OK +text +enter\n"
 checks = {
     "probe 成為前景、事件只進 probe": ready.get("front") is True,
     "迷你地圖跳到螢幕中央（游標進入 probe 視窗）": any(inside(e) for e in moved),
@@ -40,6 +41,8 @@ checks = {
     "整段模式：按送出前不送": driver.get("ackAfterSend", 0) - driver.get("ackBeforeSend", 0) == 1,
     f"Mac 文字框內容 = {expected_text!r}": final.get("final") == expected_text,
     "所有 ack ok": bool(driver.get("acks")) and all(a.get("ok") for a in driver["acks"]),
+    "快捷鍵列（在編輯器新增）⌥⌘K → probe 收到 ⌥⌘K": any(k["code"] == 40 and k["flags"] & CMD and k["flags"] & OPT for k in keys),
+    "快捷鍵列的文字＋Enter：先打完文字才收到 Return（文字之後才有換行）": (lambda i: i >= 0 and ("\r" in plain[i:] or "\n" in plain[i:]))(plain.find(" +enter")),
     "前景檢查沒有擋到任何事件（全部在 probe 上）": "event" not in server or "dropped" not in server,
     "游標與前景 App 已恢復": any("restored" in p for p in probe),
     "原本的前景 App 有記下來（不是 probe 自己）": ready.get("previous") not in ("", None, "local.ray.phonekeymouse.probe"),
@@ -47,12 +50,12 @@ checks = {
 }
 if v2:
     checks.update({
-        "v1 的打字內容在 ⌘A 之前都打進去了（你好， Hello／整段送出測試 OK）": "你好， Hello" in plain and "整段送出測試 OK" in plain,
+        "v1 的打字內容在 ⌘A 之前都打進去了（你好， Hello／整段送出測試 OK +text +enter）": "你好， Hello" in plain and "整段送出測試 OK" in plain and "+text" in plain,
         "捏合放大 → probe 收到 ⌘=": any(k["chars"] == "=" and k["flags"] & CMD for k in keys),
         "捏合縮小 → probe 收到 ⌘-": any(k["chars"] == "-" and k["flags"] & CMD for k in keys),
-        "快捷鍵面板 ⌘A 全選 → probe 收到 ⌘A，接著打的字取代全部": any(k["code"] == 0 and k["flags"] & CMD for k in keys) and final.get("final") == "v2 OK",
-        "自訂快捷鍵 ⌥⌘K（在編輯器建立）→ probe 收到 ⌥⌘K": any(k["code"] == 40 and k["flags"] & CMD and k["flags"] & OPT for k in keys),
-        "橫拿全螢幕觸控板（844×390）點一下 → 左鍵": any(s.get("step") == "landscape" and round(s["pad"]["w"]) == 844 and round(s["pad"]["h"]) == 390 for s in driver.get("steps", [])) and len(ldown) >= 5,
+        "快捷鍵列 ⌘A 全選（4.5.2 編輯鍵一鍵加回）→ probe 收到 ⌘A，接著打的字取代全部": any(k["code"] == 0 and k["flags"] & CMD for k in keys) and final.get("final") == "v2 OK",
+        "自訂快捷鍵 ⌥⌘K（在編輯器建立，從快捷鍵列再按一次）→ probe 收到 ⌥⌘K": sum(1 for k in keys if k["code"] == 40 and k["flags"] & CMD and k["flags"] & OPT) >= 2,
+        "橫拿（觸控板在按鈕欄旁，至少半個寬）點一下 → 左鍵": any(s.get("step") == "landscape" and s["pad"]["w"] >= 422 for s in driver.get("steps", [])) and len(ldown) >= 5,
         "全系統快捷鍵（切桌面、Mission Control、截圖、⌘Tab…）一個都沒有送": driver.get("systemWideSent") == 0,
     })
 result = {"checks": checks, "final_text": final.get("final"), "acks": driver.get("acks"), "driver_ms": driver.get("ms"),

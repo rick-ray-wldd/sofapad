@@ -98,8 +98,9 @@ const store = {
   get(k) {
     try { return localStorage.getItem('pkm.' + k); } catch { return null; }
   },
+  // true when it is saved (false: storage full or blocked); the shortcut row says so instead of looking saved
   set(k, v) {
-    try { localStorage.setItem('pkm.' + k, v); } catch { /* ignore */ }
+    try { localStorage.setItem('pkm.' + k, v); return true; } catch { return false; }
   },
   del(k) {
     try { localStorage.removeItem('pkm.' + k); } catch { /* ignore */ }
@@ -377,6 +378,7 @@ function onEvent(m) {
         lastSeen = text;
         guard.forget();
         autosize();
+        updateLayout();   // the draft is back: its row (送出) shows with the keyboard down
         note(say('note.undelivered.back'), 9000);
       } else {
         note(say('note.undelivered'), 9000);
@@ -651,6 +653,7 @@ function setDragLock(on, notify = true) {
   if (on === dragLocked) return;
   dragLocked = on;
   btnLock.setAttribute('aria-pressed', String(on));
+  appEl.classList.toggle('locked', on);   // shows 放開 next to the Mac's name while typing hides the round button
   renderLock();
   dragBadge.hidden = !on;
   pad.classList.toggle('dragging', on);
@@ -661,6 +664,7 @@ function renderLock() {
   $('lockCap').textContent = t(dragLocked ? 'btn.release' : 'btn.lock');
 }
 tap(btnLock, () => setDragLock(!dragLocked));
+tap($('lockChip'), () => setDragLock(false));
 
 /** Connection lost or page hidden: forget local "held" state (the Mac side releases on its own). */
 function releaseLocalState() {
@@ -716,18 +720,44 @@ const quick = new QuickStore(store);
 const keyStrip = $('keyStrip');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-function sendQuickText(it) {
+// A text shortcut tapped while the input method is still composing (注音 not chosen yet) waits for the composition to
+// end: the chosen characters go to the Mac first, then the shortcut (before, the shortcut went first and the
+// characters landed after it, in the next message).
+let quickAfterComposition = [];
+function flushQuickAfterComposition() {
+  if (live.composing || !quickAfterComposition.length) return;
+  const list = quickAfterComposition;
+  quickAfterComposition = [];
+  for (const it of list) sendQuickText(it);
+}
+
+/**
+ * A text shortcut: its text as one acked `text`; ⏎ (when the item has it) only after the Mac acked that text, on the
+ * same connection. Refused, not sent or the connection closed: no ⏎ (it would send whatever else was in the Mac's
+ * box), and the page says so. "Sent" only once every step was acked.
+ */
+async function sendQuickText(it) {
   const msgs = messages(it);
   if (!msgs || !msgs.length) return;
+  const label = view(it).label;
+  if (settings.mode === 'live' && live.composing) {
+    quickAfterComposition.push(it);
+    note(() => t('note.quick.afterComposition', { label }), 4000);
+    return;
+  }
   textFirst();
   commitLive('shortcut');
-  // sendReliable says null when the link is down (the page notes "not sent" itself): then no "sent" toast
-  let ok = true;
-  for (const m of msgs) if (ok && link.sendReliable({ ...m, at: Date.now() }) == null) ok = false;
   clearArmed();
-  if (!ok) return;
   haptic();
-  toast(t('toast.text', { label: view(it).label }));
+  for (let i = 0; i < msgs.length; i++) {
+    const r = await link.sendAcked({ ...msgs[i], at: Date.now() });
+    if (!r.ok) {
+      // the first step not sent: the page already said "not sent" / "refused"; the ⏎ left out is said here
+      if (i < msgs.length - 1 && r.err !== 'notsent') note(() => t('note.quick.noEnter', { label }), 6000);
+      return;
+    }
+  }
+  toast(t('toast.text', { label }));
 }
 
 function quickButton(it) {
@@ -790,17 +820,21 @@ function openQuickEditor() {
   renderQuickEditor();
   quickSheet.hidden = false;
 }
+/** After a change: redrawn; a change that could not be saved was undone, and the editor says so instead. */
 function quickChanged(msg, undo = false) {
   renderQuickEditor();
   renderQuick();
-  if (msg != null) setQuickMsg(msg, undo);
+  if (quick.error) setQuickMsg(quick.error, false);
+  else if (msg != null) setQuickMsg(msg, undo);
 }
 function removeQuick(it) {
   const label = view(it).label;
   lastRemoved = quick.remove(it.id);
-  quickChanged(t('qe.removed', { label }), !!lastRemoved);
+  quickChanged(lastRemoved ? t('qe.removed', { label }) : null, !!lastRemoved);
 }
 function renderQuickEditor() {
+  $('quickDamaged').hidden = !quick.damaged;
+  if (quick.damaged) $('quickDamagedMsg').textContent = t(quick.damaged === 'newer' ? 'qe.damaged.newer' : 'qe.damaged');
   quickList.textContent = '';
   for (const it of quick.items) {
     const v = view(it);
@@ -926,7 +960,8 @@ $('exportBtn').addEventListener('click', () => {
 });
 function doImport(mode) {
   const r = quick.importJSON($('ioText').value, mode);
-  $('ioMsg').textContent = r.error ? t('io.failed', { error: r.error }) : t('io.imported', r);
+  const why = r.reasons && r.reasons.length ? ' ' + r.reasons.slice(0, 3).join(' ') + (r.reasons.length > 3 ? ' …' : '') : '';
+  $('ioMsg').textContent = (r.error ? t('io.failed', { error: r.error }) : t('io.imported', r)) + why;
   quickChanged(null);
 }
 $('importAppend').addEventListener('click', () => doImport('append'));
@@ -1020,7 +1055,6 @@ function renderQuickForm() {
 qform.addEventListener('submit', (e) => {
   e.preventDefault();
   const v = qfValue();
-  if (v.kind === 'keys' && v.mods.length === 0 && /^[a-z0-9]$/.test(v.key)) { $('qfMsg').textContent = t('ed.needMod'); return; }
   const wasNew = !qf.id;
   const r = qf.id ? quick.update(qf.id, v) : quick.add(v);
   if (typeof r === 'string') { $('qfMsg').textContent = r; return; }
@@ -1200,6 +1234,7 @@ function finishComposition(why) {
     live.mirror.composing = false;
   }
   if (c) c.fn();
+  flushQuickAfterComposition();
 }
 
 input.addEventListener('focus', updateLayout);
@@ -1240,6 +1275,7 @@ input.addEventListener('compositionend', (e) => {
     if (closing) finishComposition('compend');
     // a click / key came while composing: the piece ends now that the chosen characters are on the Mac (SOFA-6)
     if (commitAfterComposition && !live.composing) { const r = commitAfterComposition; commitAfterComposition = null; commitLive(r); }
+    flushQuickAfterComposition();
   }, 0);
 });
 /**
@@ -1274,6 +1310,7 @@ input.addEventListener('input', (e) => {
   if (e.isComposing || live.composing) return;
   checkGhost();
   if (settings.mode === 'live') live.input(false);
+  flushQuickAfterComposition();   // a lost compositionend, healed above
 });
 function enterLive() {
   checkGhost();
@@ -1397,7 +1434,11 @@ for (const type of ['touchmove', 'touchend', 'touchcancel']) {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { caretTouch = null; caretPad.end(); } });
 renderQuick();
 // 4.5.x → 5.0, said once: what happened to the rows (js/quick.js fromV45; 4.5's saved data stays as it was)
-if (quick.migrated === 'kept') note(() => t('note.migrated.quick.kept'), 10000);
+$('quickAdopt').addEventListener('click', () => { quick.adopt(); quickChanged(quick.error ? null : t('qe.adopted')); });
+if (quick.damaged) note(() => t(quick.damaged === 'newer' ? 'note.quick.newer' : 'note.quick.damaged'), 10000);
+else if (quick.migrated === 'failed') note(() => t('note.migrated.quick.failed'), 10000);
+else if (quick.error) note(() => quick.error, 8000);
+else if (quick.migrated === 'kept') note(() => t('note.migrated.quick.kept'), 10000);
 else if (quick.migrated === 'default') note(() => t('note.migrated.quick.default'), 9000);
 
 let discardArmed = 0;
@@ -1524,7 +1565,7 @@ if (followMark) {
   try {
     const draft = sessionStorage.getItem('pkm.followDraft');
     sessionStorage.removeItem('pkm.followDraft');
-    if (draft && settings.mode === 'buffer' && !input.value) { input.value = draft; autosize(); }
+    if (draft && settings.mode === 'buffer' && !input.value) { input.value = draft; autosize(); updateLayout(); }
   } catch { /* nothing kept */ }
 }
 prefs.ready();

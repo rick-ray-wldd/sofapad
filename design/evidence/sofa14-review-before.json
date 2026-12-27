@@ -1,0 +1,187 @@
+{
+ "web": "before",
+ "pass": 15,
+ "total": 39,
+ "results": [
+  {
+   "name": "A1 繼續：Mac 還沒確認文字時，手機沒有送出 Enter",
+   "ok": false,
+   "detail": "[{\"t\":\"text\",\"s\":\"繼續\",\"at\":1798371969296,\"id\":1,\"sent\":1798371969296},{\"t\":\"key\",\"k\":\"enter\",\"mods\":[],\"at\":1798371969297,\"id\":2,\"sent\":1798371969297}]"
+  },
+  {
+   "name": "A1 也還沒顯示「已送出」",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "A1 Mac 確認文字之後才送 Enter",
+   "ok": false,
+   "detail": "[]"
+  },
+  {
+   "name": "A1 兩步都確認了才顯示「已送出」",
+   "ok": true
+  },
+  {
+   "name": "A1 Mac 的 log：先打「繼續」，再按 Enter",
+   "ok": true
+  },
+  {
+   "name": "A2 Mac 拒絕文字（負 ACK）→ 沒有送 Enter",
+   "ok": false,
+   "detail": "[{\"t\":\"text\",\"s\":\"繼續\",\"at\":1798371970628,\"id\":3,\"sent\":1798371970628},{\"t\":\"key\",\"k\":\"enter\",\"mods\":[],\"at\":1798371970629,\"id\":4,\"sent\":1798371970629}]"
+  },
+  {
+   "name": "A2 不顯示「已送出」，並說明沒有按 Enter",
+   "ok": false,
+   "detail": "{\"toast\":\"已送出「繼續」\",\"banner\":\"Mac 沒有接受這個指令：refused\"}"
+  },
+  {
+   "name": "A3 文字確認前斷線 → 斷線前後都沒有送 Enter",
+   "ok": false,
+   "detail": "[{\"t\":\"text\",\"s\":\"繼續\",\"at\":1798371971484,\"id\":5,\"sent\":1798371971484},{\"t\":\"key\",\"k\":\"enter\",\"mods\":[],\"at\":1798371971484,\"id\":6,\"sent\":1798371971484}]"
+  },
+  {
+   "name": "A3 不顯示「已送出」",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "A 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "B 注音還在組字時點「/指令」→ 先送選好的「你」，再送「/」",
+   "ok": false,
+   "detail": "[\"/\",\"你\"]"
+  },
+  {
+   "name": "B 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "C 壞掉的 4.5 版面（含 constructor）：頁面照常開、連上、有快捷鍵列",
+   "ok": false,
+   "detail": "{\"ready\":false,\"n\":0,\"errors\":[\"Cannot read properties of undefined (reading 'slice')\"]}"
+  },
+  {
+   "name": "C 4.5 的資料原樣保留",
+   "ok": true
+  },
+  {
+   "name": "D1 存著的快捷鍵壞掉：開頁後原值沒被覆寫",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "D1 編輯器說明讀不懂、原資料沒動，並有「改用這一列」",
+   "ok": false,
+   "detail": "null"
+  },
+  {
+   "name": "D1 沒按「改用這一列」前，修改不會寫入",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "D1 按「改用這一列」→ 原值另存一份（pkm.quick.bak），之後才存新的一排",
+   "ok": false,
+   "detail": ""
+  },
+  {
+   "name": "D1 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "D2 存不進去（空間滿）：編輯器說「存不起來」，清單沒有假裝加上去",
+   "ok": false,
+   "detail": "{\"msg\":\"已加入 9 個，1 個本來就在列裡。\",\"n0\":8,\"n1\":17}"
+  },
+  {
+   "name": "D2 刪除也一樣：存不進去就不刪",
+   "ok": false,
+   "detail": "{\"n0\":8,\"n2\":16}"
+  },
+  {
+   "name": "D2 存著的一排沒變（重開看到的就是編輯器顯示的）",
+   "ok": true
+  },
+  {
+   "name": "D2 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "E1 斷線沒送到的草稿放回框裡，鍵盤收著時「送出」在畫面上、點得到",
+   "ok": false,
+   "detail": "{\"box\":\"草稿一\",\"hit\":{\"ok\":false,\"why\":\"keyStrip\"}}"
+  },
+  {
+   "name": "E1 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "E2 跟著 Mac 重新載入後，草稿回到框裡，鍵盤收著時「送出」在畫面上、點得到",
+   "ok": false,
+   "detail": "{\"box\":\"跟著 Mac 重新載入前的草稿\",\"hit\":{\"ok\":false,\"why\":\"keyStrip\"}}"
+  },
+  {
+   "name": "E2 沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "F 直拿＋鍵盤：拖曳鎖定中打字，「放開」看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"missing\"}"
+  },
+  {
+   "name": "F 直拿＋鍵盤：Mac 名稱（點一下重新連線）看得到、點得到",
+   "ok": true
+  },
+  {
+   "name": "F 直拿＋鍵盤：⌄（收鍵盤）看得到、點得到",
+   "ok": true
+  },
+  {
+   "name": "F 直拿＋鍵盤：沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "F 橫拿打字（鍵盤收著）：拖曳鎖定中打字，「放開」看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"missing\"}"
+  },
+  {
+   "name": "F 橫拿打字（鍵盤收著）：Mac 名稱（點一下重新連線）看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"off screen\",\"r\":[0,0,0,0],\"vh\":390}"
+  },
+  {
+   "name": "F 橫拿打字（鍵盤收著）：⌄（收鍵盤）看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"off screen\",\"r\":[0,0,0,0],\"vh\":390}"
+  },
+  {
+   "name": "F 橫拿打字（鍵盤收著）：沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "F 橫拿＋鍵盤：拖曳鎖定中打字，「放開」看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"missing\"}"
+  },
+  {
+   "name": "F 橫拿＋鍵盤：Mac 名稱（點一下重新連線）看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"off screen\",\"r\":[0,0,0,0],\"vh\":210}"
+  },
+  {
+   "name": "F 橫拿＋鍵盤：⌄（收鍵盤）看得到、點得到",
+   "ok": false,
+   "detail": "{\"ok\":false,\"why\":\"off screen\",\"r\":[0,0,0,0],\"vh\":210}"
+  },
+  {
+   "name": "F 橫拿＋鍵盤：沒有頁面錯誤",
+   "ok": true
+  }
+ ]
+}

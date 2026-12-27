@@ -426,7 +426,9 @@ button:active, button.active { background: var(--key-active); }
   .quick-edit { width: 100%; height: 40px; flex: none; }
   #app.typing .quick > button, #app.typing .caret-pad { height: 40px; }
   #app.typing .quick { grid-auto-rows: 40px; }
-  #app.typing .bar { display: none; }
+  /* typing sideways: the bar stays, slim — the Mac's name (reconnect), 放開 when locked, ⌄ (I-review) */
+  #app.typing .bar { min-height: 0; padding-top: 2px; padding-bottom: 0; }
+  #app.typing .round-s { width: 32px; height: 32px; }
   #app.typing .pad-hint { display: none; }
 }
 @media (orientation: portrait) {
@@ -598,3 +600,13 @@ button:active, button.active { background: var(--key-active); }
   #app.typing .strip { top: 56px; }   /* under the floating ⌄ */
 
 }
+
+/* drag lock on while typing hides its round button: 放開 sits in the bar instead (one tap releases the Mac's left button) */
+.lock-chip { display: none; }
+#app.typing.locked .lock-chip { display: inline-flex; align-items: center; height: 32px; margin-left: auto; background: var(--accent-fill);
+  color: var(--on-accent); font-weight: 600; }
+#app.typing.locked .lock-chip + .kbd-only { margin-left: 0; }
+/* the editor's notice when the saved row could not be read */
+.quick-damaged { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--warn-soft); }
+.quick-damaged[hidden] { display: none; }
+.quick-damaged p { flex: 1; margin: 0; }

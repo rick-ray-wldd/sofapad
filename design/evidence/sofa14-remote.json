@@ -1,5 +1,5 @@
 {
- "at": "2026-12-27T11:05:48.145Z",
+ "at": "2026-12-27T11:56:26.265Z",
  "passed": 51,
  "total": 51,
  "results": [
@@ -234,8 +234,8 @@
    "textChars": 75
   },
   "landscape-keyboard": {
-   "controls": 10,
-   "textChars": 19
+   "controls": 11,
+   "textChars": 24
   },
   "portrait-en": {
    "controls": 11,

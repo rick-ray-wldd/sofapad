@@ -176,6 +176,14 @@ check('nothing after the reload came from a cache (disk, memory or service worke
   JSON.stringify({ n: after.length, cached: after.filter((r) => r.disk || r.sw).map((r) => r.url), servedFromCache }));
 check(`the new page files are the ${NEXT} ones`, await page.evaluate(() => import('./js/version.js').then((m) => m.VERSION)) === NEXT);
 check('the Batch draft is still in the box', s.input === 'draft kept' && s.mode === 'Batch', JSON.stringify({ input: s.input, mode: s.mode }));
+// 5.0 review: the draft came back with the keyboard down — its row (Send) must be on screen and take the tap
+const sendHit = await page.evaluate(() => {
+  const el = document.getElementById('sendBtn');
+  const r = el.getBoundingClientRect();
+  const hit = r.width > 4 && r.height > 4 ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+  return { ok: !!hit && (hit === el || el.contains(hit)), keyboardUp: document.activeElement && document.activeElement.id === 'input' };
+});
+check('the keyboard is down and Send is on screen, taking the tap', sendHit.ok && !sendHit.keyboardUp, JSON.stringify(sendHit));
 await shot('en-2-followed-note');
 await page.evaluate(() => window.pkmLink.dropDead('test'));   // a dropped connection after following
 await until(async () => (await look()).link === 'ready', 8000);
