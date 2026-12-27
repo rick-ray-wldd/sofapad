@@ -39,16 +39,17 @@ Open [`demo/playground.html`](demo/playground.html) in a browser on the Mac (it 
 
 At the end, a summary of every check and when it was done. Recording mode (`?rec=1`) hides the small print for a video. For a short video there is a recording version, `?video=1`: stages 1, 2, 5, 6 and 7 only, with English swipe typing and dictation in stage 2. Scripts for a 2–3 minute and a 60-second video: [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md) ([中文](docs/DEMO-SCRIPT.zh-TW.md)). The release zip has the page too (`playground.html`).
 
-## Latest version: 4.5.2
+## Latest version: 5.0.0 (candidate)
 
-- **Download**: [GitHub Releases → SofaPad 4.5.2](https://github.com/rick-ray-wldd/sofapad/releases/tag/v4.5.2) (`SofaPad-4.5.2-macOS.zip`, macOS 13 or later, Apple silicon). Install: [`docs/INSTALL.md`](docs/INSTALL.md).
+- **Download**: [GitHub Releases → SofaPad 5.0.0](https://github.com/rick-ray-wldd/sofapad/releases/tag/v5.0.0) (`SofaPad-5.0.0-macOS.zip`, macOS 13 or later, Apple silicon). Install: [`docs/INSTALL.md`](docs/INSTALL.md).
+- **New in 5.0**: **a phone page laid out like a TV remote, and shortcuts you set up on the phone.** One big trackpad, four round buttons with small captions (left click, right click, drag lock, typing), and one row of shortcuts with "✎ Edit" at its end. The row starts with eight shortcuts for AI chat and coding tools (Send, New line, Stop, Interrupt, Continue, /command, Previous, the cursor pad); each one is a key combination, a text, or a text followed by Enter, and you add, change, rename, reorder and delete them on the phone. 4.5.2's editing keys (copy, paste, cut, undo, select all, arrows) come back in one tap from the list. What you set up in the 4.5 rows moves into the new row by itself. The Mac app and the protocol did not change.
 - **New in 4.5.2**: **a compatibility fix for the squeezed page when typing on an upright iPhone.** On an iPhone with an iOS 27 beta, tapping the text box showed the landscape layout at the top of the screen, with an empty band above the keyboard. The page asked the browser to resize the whole page for the keyboard; if a browser starts honoring that, the page can become wider than tall and get the landscape layout, which matches the screenshot, but this was not confirmed on the reported iPhone. Now the page asks for only the visible part to shrink, as designed. Checked by replaying the keyboard in a simulated phone page and in the iOS 27.0 simulator; a check on the affected beta iPhone is still to come. Nothing else changed.
 - **New in 4.5.1**: **signed with an Apple Developer ID and notarized by Apple.** A downloaded copy opens with a double-click (click **Open** once), with no trip to System Settings. macOS now knows SofaPad by its developer, so the Accessibility permission stays across updates; after the update from 4.5.0, give it once more (step 3). Nothing else changed.
 - **New in 4.5**: **SofaPad updates itself.** It checks when it opens and once a day, shows what's new, and with one click installs the new version and opens again ("檢查更新…", Check for Updates, in the menu). **The phone page follows the Mac**: after an update, an open page reloads itself to the new version. The Mac and the phone now say which **protocol version** they speak, so a mismatch is explained instead of failing silently, and an iPhone app can join later. See [Updates](#updates-45).
 - **New in 4.4**: the phone page in **English or Chinese** (it follows the phone's language; switch in ⚙︎ → Language) and a **light or dark theme** (⚙︎ → Theme: System, Light or Dark). Both apply at once, without a reload, and are remembered on the phone. Nothing else changed.
 - **New in 4.3**: the text box takes half the width, with the cursor pad and ⏎ next to it; the text row, the key row and the landscape panel can be edited; landscape has a side panel and a full-height trackpad; the demo page.
 - **Defaults in 4.3**: no ⏎ on the key row (it's next to the cursor pad; add one in ✎ Edit if you want it); in portrait live mode the text box stays one line while you type, so the trackpad keeps at least 290 px; the landscape panel is on the left (on the right in left-handed mode).
-- All changes: [`CHANGELOG.md`](CHANGELOG.md). Release notes: [`docs/release/4.5.2.md`](docs/release/4.5.2.md).
+- All changes: [`CHANGELOG.md`](CHANGELOG.md). Release notes: [`docs/release/5.0.0.md`](docs/release/5.0.0.md).
 
 ---
 
@@ -72,7 +73,7 @@ Every step says what you'll see. Screen names follow macOS 15 / 26 / 27 (English
    - The first build also downloads Sparkle 2.10.0, the update framework ([Updates](#updates-45)), with Swift Package Manager, so it needs the internet that once. A self-built app updates itself too, to the release on GitHub.
 3. In Finder, drag `dist/SofaPad.app` into the Applications folder (permissions are more reliable that way).
 
-**B. Download the release** (`SofaPad-<version>-macOS.zip`, Apple silicon; the latest is [4.5.2](https://github.com/rick-ray-wldd/sofapad/releases/tag/v4.5.2)): from 4.5.1 it is signed with an Apple Developer ID and notarized, so it opens with a double-click. Steps, and how to check its SHA-256: [`docs/INSTALL.md`](docs/INSTALL.md). A `SofaPad.app` someone else built (AirDrop) works too, but macOS blocks it the first time: step 2.
+**B. Download the release** (`SofaPad-<version>-macOS.zip`, Apple silicon; the latest is [5.0.0](https://github.com/rick-ray-wldd/sofapad/releases/tag/v5.0.0)): from 4.5.1 it is signed with an Apple Developer ID and notarized, so it opens with a double-click. Steps, and how to check its SHA-256: [`docs/INSTALL.md`](docs/INSTALL.md). A `SofaPad.app` someone else built (AirDrop) works too, but macOS blocks it the first time: step 2.
 
 ### 2. Open the app the first time
 
@@ -122,8 +123,8 @@ macOS requires you to allow any program that presses keys or moves the mouse for
 
 ### 7. Check the version
 
-- **Mac**: click `⌨︎🖱` in the menu bar. The first line is the version, for example "SofaPad 4.5.2 (build 2026-11-19 21:00)".
-- **iPhone**: tap ⚙︎ at the top right (in landscape it's in the side panel's top row, or in the column of small buttons when the panel is closed). The top line reads "Web page 4.5.2 (build …) · Mac app 4.5.2 (build …)" (網頁 4.5.2（建置 …）・Mac App 4.5.2（建置 …） in Chinese).
+- **Mac**: click `⌨︎🖱` in the menu bar. The first line is the version, for example "SofaPad 5.0.0 (build 2026-12-27 21:00)".
+- **iPhone**: tap ⚙︎ at the top right (in landscape, at the top of the button column). The top line reads "Web page 5.0.0 (build …) · Mac app 5.0.0 (build …)" (網頁 5.0.0（建置 …）・Mac App 5.0.0（建置 …） in Chinese).
 - From 4.5 the page reloads itself when the Mac app changes version, so the two match. If they still differ, or it says "old (no version information)": close the page and open it again. For the Home Screen app, swipe it away in the app switcher and open it again.
 
 ### 8. Common problems
@@ -190,7 +191,7 @@ If any step shows old text: ⚙︎ → "Input log" → "Select all" → copy it 
 
 ## Using it
 
-First **unlock the Mac**, put on Vision Pro and connect to Mac Virtual Display, and open SofaPad from the Home Screen. The **green dot** at the top left means connected, and the number next to it is the latency (ms).
+First **unlock the Mac**, put on Vision Pro and connect to Mac Virtual Display, and open SofaPad from the Home Screen. The **green dot** at the top left means connected (tap the Mac's name to reconnect). The latency (ms) is in ⚙︎; it shows next to the name only when it is slow (over 150 ms).
 
 **Recommended posture**: lie back or half-recline, rest the phone flat on your chest or belly, rest your elbows on the sofa or a cushion, and move only your thumb.
 
@@ -200,9 +201,9 @@ First **unlock the Mac**, put on Vision Pro and connect to Mac Virtual Display, 
 |---|---|
 | Move the pointer | Slide one finger. Slow slides are precise, and one quick flick crosses a whole wide screen |
 | Left click | Tap once (tap twice to double-click) |
-| Right click | Tap once with two fingers together, or press "Right click" at the bottom |
+| Right click | Tap once with two fingers together, or press the round "R" button |
 | Scroll | Slide two fingers up or down. With one hand, use the ⇵ strip on the right. It coasts for a bit after you let go |
-| Drag | Press and hold for about half a second until "Dragging" appears, then slide. Or press "Drag lock" → slide (you can do it in several strokes) → press again to release |
+| Drag | Press and hold for about half a second until "Dragging" appears, then slide. Or press the round 🔒 button (Drag lock) → slide (you can do it in several strokes) → press again to release |
 | Switch desktops | Swipe three fingers left → the desktop on the right. Swipe right → the desktop on the left (same direction as a Mac trackpad) |
 | Mission Control / App Exposé | Swipe three fingers up / down |
 | Zoom in and out | Spread two fingers = ⌘=, pinch = ⌘− |
@@ -212,39 +213,39 @@ First **unlock the Mac**, put on Vision Pro and connect to Mac Virtual Display, 
 
 ### Typing
 
-- Tap the text box at the bottom and type on the phone's keyboard as usual.
+- Tap the round ⌨︎ button (Typing) and type on the phone's keyboard as usual. While you type, the row right above the keyboard has Live/Batch, the text box and ⏎ (Send in Batch mode), with your shortcut row under it; ⌄ at the top right closes the keyboard. The Mac's name and ⌄ float in the trackpad's top corners then, so the trackpad keeps the room.
 - **Live mode** (the default): each character you pick appears on the Mac. While Zhuyin is still composing, nothing is sent. Delete on the phone and the Mac deletes too. The keyboard's return key is the Mac's Enter.
-  - **Keyboard dictation (🎤)**: dictation keeps revising words as you speak, so SofaPad waits until you **pause for about 0.7 seconds** and then sends the corrected whole passage (to avoid doubled text on the Mac). If you tap the trackpad, press a key on the key row, or make a gesture within that 0.7 seconds, the text is sent first and then the action runs, so the text always lands in the original window.
+  - **Keyboard dictation (🎤)**: dictation keeps revising words as you speak, so SofaPad waits until you **pause for about 0.7 seconds** and then sends the corrected whole passage (to avoid doubled text on the Mac). If you tap the trackpad, press a shortcut, or make a gesture within that 0.7 seconds, the text is sent first and then the action runs, so the text always lands in the original window.
   - If the Mac is still typing the previous passage (for example, the Mac has Zhuyin turned on, so every passage has to be pasted), text you type in the meantime waits for it to finish and is then sent in one go. It doesn't pile up on the Mac.
-  - **When the text box empties** (4.2): pressing Enter, tapping the trackpad (for example, clicking a "Send" button in a Mac app with it), pressing a key or shortcut on the key row, a gesture, the cursor pad, closing the keyboard or switching to another app all mean "this piece is done": anything not sent yet goes to the Mac first, then the box empties, and you start the next piece from an empty box. Old text is never sent again. After Enter, a trackpad tap or a key, the keyboard stays up so you can keep typing. While Zhuyin is still composing, the box isn't emptied; that happens once the chosen characters are sent.
-- **Batch mode**: tap "Live", the leftmost item below the text box, to switch to "Batch". Type and edit on the phone first, then tap "Send" (which also dismisses the keyboard; if Zhuyin is still composing, it waits until the chosen characters are in the box and sends them too). The keyboard's own send key also sends, and keeps the keyboard up. If you close the keyboard without sending, the text stays in the box as a draft. It suits long paragraphs and dictation, and in settings you can choose to press Enter automatically after sending. Switching between Live and Batch does **not** send the text in the box.
-- **The text box's row** (4.3): the text box takes half the width. The other half has the cursor pad "◀ Cursor ▶" and ⏎ (Enter) to its right. ⏎ sends what's still waiting, then presses Enter on the Mac, and the keyboard stays up. You can reorder these cells, take them out or add other keys (see "Customize" below).
-- **Cursor pad** (4.2): "◀ Cursor ▶" to the right of the text box. Hold it for about 0.3 seconds (the phone gives a short buzz), then drag left, right, up or down (your finger can leave the pad): the text cursor on the Mac follows with the arrow keys, at most about 30 presses a second, and stops the moment you lift your finger. A quick flick jumps a word at a time (⌥←→). Tap "⇧ Select" (since 4.3 an ordinary key on the key row that you can move or remove), or tap with a second finger while dragging (works even without the key), to select text with Shift + arrows; type to replace the selection. The iPhone keyboard's own "hold the space bar to move the cursor" only moves the cursor inside the phone's text box, which the Mac never sees, so SofaPad has its own pad.
-- **Text that was already sent isn't sent again**: after you send or press Enter, if the iPhone puts the text you just sent back into the box, SofaPad removes it right away. The phone's input box also has "undo / redo" turned off (shake, three-finger swipe, ⌘Z), because it would bring back text you already sent. To undo on the Mac, use the ⌘Z key on the key row or the shortcut panel.
-- **Key row**: the row under the text box scrolls left and right: Live/Batch, ⌘ Shortcuts, then ⇧ Select (for the cursor pad), esc, tab, ⌫, arrow keys, ⌘ ⌥ ⌃ ⇧, space, ⌦ (⏎ moved next to the cursor pad in 4.3). Keys are sent when you lift your finger, and ⌫ and the arrow keys repeat while held. Tap ⌘ so it lights up, then type c on the phone keyboard, and ⌘C is sent.
-- **Customize** (4.3): "✎ Edit" at the end of the key row (or ⚙︎ → "Edit the text row and key row…"). Three tabs: **Text row** (the cells next to the text box, at most 6), **Key row**, and **Landscape panel** (extra keys shown only in landscape). Hold ≡ and drag to reorder, and tap ✕ to remove. In the list below, tap an item to add it (the cursor pad and ⇧ Select, common keys, arrows, modifier keys, copy and paste, screenshots, switching, My shortcuts, F1-F12). The cursor pad and ⇧ Select exist once each: adding one to another row moves it there. There's also "+ Add custom button" and "Restore all defaults". It's saved on this phone. A key row you customized in 4.2 is kept as it was when you update, with ⇧ Select in front where 4.2 had it.
+  - **When the text box empties** (4.2): pressing Enter, tapping the trackpad (for example, clicking a "Send" button in a Mac app with it), pressing a shortcut, a gesture, the cursor pad, closing the keyboard or switching to another app all mean "this piece is done": anything not sent yet goes to the Mac first, then the box empties, and you start the next piece from an empty box. Old text is never sent again. After Enter, a trackpad tap or a key, the keyboard stays up so you can keep typing. While Zhuyin is still composing, the box isn't emptied; that happens once the chosen characters are sent.
+- **Batch mode**: tap "Live", left of the text box, to switch to "Batch". Type and edit on the phone first, then tap "Send" (which also dismisses the keyboard; if Zhuyin is still composing, it waits until the chosen characters are in the box and sends them too). The keyboard's own send key also sends, and keeps the keyboard up. If you close the keyboard without sending, the text stays in the box as a draft, and the text row stays on screen so Send is one tap away. It suits long paragraphs and dictation, and in settings you can choose to press Enter automatically after sending. Switching between Live and Batch does **not** send the text in the box.
+- **⏎ next to the text box**: in Live mode it sends what's still waiting, then presses Enter on the Mac, and the keyboard stays up.
+- **Cursor pad** (4.2): "◀ Cursor ▶", an item of the shortcut row (the last of the defaults). Hold it for about 0.3 seconds (the phone gives a short buzz), then drag left, right, up or down (your finger can leave the pad): the text cursor on the Mac follows with the arrow keys, at most about 30 presses a second, and stops the moment you lift your finger. A quick flick jumps a word at a time (⌥←→). Tap "⇧ Select" (add it to the row from ✎ Edit), or tap with a second finger while dragging (works even without the key), to select text with Shift + arrows; type to replace the selection. The iPhone keyboard's own "hold the space bar to move the cursor" only moves the cursor inside the phone's text box, which the Mac never sees, so SofaPad has its own pad.
+- **Text that was already sent isn't sent again**: after you send or press Enter, if the iPhone puts the text you just sent back into the box, SofaPad removes it right away. The phone's input box also has "undo / redo" turned off (shake, three-finger swipe, ⌘Z), because it would bring back text you already sent. To undo on the Mac, add ⌘Z to the shortcut row (✎ Edit → 4.5.2's editing keys).
+### The shortcut row (5.0)
 
-### Shortcut panel
+One row of buttons under the round buttons (right above the keyboard while you type; a two-column grid in landscape). Each one does one thing:
 
-Open it with "⌘ Shortcuts" on the key row. It covers the trackpad, and ✕ at the top right closes it.
+| Kind | What a tap does | Examples (the defaults) |
+|---|---|---|
+| Key combination | Presses the keys on the Mac (an armed ⌘ ⌥ ⌃ ⇧ joins it) | Send ⏎, New line ⇧⏎, Stop esc, Interrupt ⌃C, Previous ↑ |
+| Text | Types the text on the Mac | /command types "/" |
+| Text + Enter | Types the text, then presses Enter | Continue types "continue" and sends it |
+| Special | The cursor pad, ⇧ Select, ⌘ ⌥ ⌃ ⇧ (tap so it lights up, then the next key gets it) | ◀ Cursor ▶ |
 
-| Group | Contents |
-|---|---|
-| Mine | Shortcuts you added yourself ("Customize…" at the top right of the panel → "+ Add shortcut"; you can export / import JSON) |
-| Edit | ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z, ⌘A |
-| Screenshot | ⇧⌘3, ⇧⌘4, ⇧⌘5, ⌃⇧⌘3 / ⌃⇧⌘4 (save to the clipboard) |
-| Switch | ⌘Tab, ⌘Space, Mission Control, App Exposé, the desktop to the left / right |
-| Other | ⌘S, ⌘F, ⌘T, ⌘W, ⌘[, ⌘], ⌘=, ⌘−, ⌘←, ⌘→, ⌥⌫ |
+The row scrolls sideways when it is longer than the screen; a swipe that starts on a button scrolls and presses nothing. Keys are sent when you lift your finger; ⌫ and the arrow keys repeat while held. Text that is still waiting goes to the Mac first.
 
-### Landscape: trackpad and side panel (4.3)
+**✎ Edit** (fixed at the end of the row, also ⚙︎ → "Edit shortcuts…"): the list of your shortcuts. Tap a line to change it (name, keys or text, and whether Enter follows), hold ≡ and drag to reorder, − to delete (with Undo), "+ Add shortcut" for a new one. Below, **Add from the list**: tap an item to add it at the end, or "Add all" for a group: the eight AI shortcuts, **4.5.2's editing keys** (copy, paste, cut, undo, redo, select all, ← ↑ ↓ →), 4.5.2's whole rows (key row and landscape panel), and every key the Mac knows (screenshots, switching, F1–F12…). Items with ✓ are already in the row. Export / import (JSON, for another phone; 4.x exports work too) and "Restore defaults" (tap twice) are at the bottom. The row is saved on this phone, in the page's local storage (`pkm.quick`).
 
-Turn the phone sideways: the trackpad (with the scroll bar on its right edge) takes one side at full height, and a side panel the other: on top ● connection status (tap to reconnect), Aa / ⌄ keyboard, "Lock" for drag lock, ⚙︎ settings and ‹ to close the panel; then the text box with the cursor pad and ⏎; then a grid of keys: the key row, followed by extra shortcuts (⌘C ⌘V ⌘X ⌘Z ⇧⌘Z ⌘A ⌘Tab, Mission Control, the desktop to the left / right, screenshot to the clipboard, ⌘S), which you can change in the "Landscape panel" tab. The panel is on the left; in left-handed mode it's on the right. The trackpad stays at least as wide as in portrait, and while typing it keeps the full height above the keyboard.
+**From 4.5**: on the first start of 5.0, the phone turns what you had into the new row. If you never changed the 4.5 rows, you get the eight AI shortcuts, then your own shortcuts. If you changed them, you get every key of the text row, the key row and the landscape panel in that order (each once), then your own shortcuts that were in no row. The 4.5 data stays on the phone as it was (4.5 is not deleted from the phone's storage), and a note says what happened.
 
-‹ closes the panel and the whole screen becomes the trackpad (as in 4.2), with a column of small buttons; › there opens the panel again. While closed, the panel still comes back while you type (it has the text box). For full screen without Safari's address bar, open it from the Home Screen.
+### Landscape
+
+Turn the phone sideways: the trackpad (with the scroll bar on its right edge) on one side at full height, and a column with the Mac's name and ⚙︎, the four round buttons and the shortcuts as a grid, with ✎ Edit under it. The column is on the left; in left-handed mode it's on the right. While you type, the text row comes into the column and the trackpad keeps the full height above the keyboard. For full screen without Safari's address bar, open it from the Home Screen (where the browser can do it, ⚙︎ also has "Full screen").
 
 ### Settings (⚙︎)
 
-The version is at the top. Then **Language** (Auto, English, 中文) and **Theme** (System, Light, Dark), both 4.4: Auto follows the phone's language (Chinese if it is Chinese, English otherwise) and System follows the phone's light or dark appearance, also while the page is open. A change applies at once, without reloading or dropping the connection (text in the box stays), and is remembered on this phone. On a Home Screen app the iPhone's status bar takes the new theme the next time the app opens. Then: pointer speed, acceleration, scroll speed, reverse scrolling, left-handed mode, long-press drag, three-finger swipe (on by default), pinch to zoom (on by default), two-finger quick swipe left/right (off by default), haptic feedback, phone autocorrect, show the side panel in landscape, edit the text row and key row, input log (stored only on the phone, for the developer to debug), and make this phone forget the pairing.
+The version is at the top, then the latency. Then **Language** (Auto, English, 中文) and **Theme** (System, Light, Dark), both 4.4: Auto follows the phone's language (Chinese if it is Chinese, English otherwise) and System follows the phone's light or dark appearance, also while the page is open. A change applies at once, without reloading or dropping the connection (text in the box stays), and is remembered on this phone. On a Home Screen app the iPhone's status bar takes the new theme the next time the app opens. Then: pointer speed, acceleration, scroll speed, reverse scrolling, left-handed mode, long-press drag, three-finger swipe (on by default), pinch to zoom (on by default), two-finger quick swipe left/right (off by default), haptic feedback, phone autocorrect, edit shortcuts, full screen (only where the browser can), the gesture help, input log (stored only on the phone, for the developer to debug), and make this phone forget the pairing.
 
 ### Small tips
 

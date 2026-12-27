@@ -7,7 +7,7 @@
 | Path | What |
 |---|---|
 | `mac/` | Swift package. `PKMCore`: protocol (and its version, 4.5), pairing, LAN server, sessions, pacing, addresses. `pkm-server`: CGEvent injection, menu bar, self-test, `Updater.swift` (Sparkle, 4.5) (built into `SofaPad.app`). `pkm-probe`: window for the older end-to-end test. The one dependency, Sparkle, is pinned in `Package.swift` (`Package.resolved` is committed); SwiftPM puts its tools (`generate_keys`, `sign_update`) in `mac/.build/artifacts/sparkle/Sparkle/bin/` |
-| `web/` | The phone page. `js/pointer.js` gestures, `caret.js` cursor pad, `textsync.js` live typing (IME, dictation, flow control), `connection.js` link (heartbeat, reconnect, nothing resent), `keyrow.js` the editable rows (text row, key row, landscape panel; 4.2's key row converted), `shortcuts.js`, `sha256.js` login proof, `version.js`, `follow.js` (4.5: reload when the Mac app's version differs, at most twice); 4.4: `i18n.js` and `lang/en.js`, `lang/zh.js` (every text, one dictionary per language), `boot.js` (run before the page is drawn: theme and language, no flash). Colours are tokens in `style.css` (light on `:root`, dark under `[data-theme="dark"]`) |
+| `web/` | The phone page. `js/pointer.js` gestures, `caret.js` cursor pad, `textsync.js` live typing (IME, dictation, flow control), `connection.js` link (heartbeat, reconnect, nothing resent), `quick.js` (5.0) the shortcut row (keys / text / text + Enter, the list, export / import, 4.5.x rows converted read-only; localStorage `pkm.quick`), `keyrow.js` and `shortcuts.js` (key names and the 4.x saved rows and custom shortcuts quick.js reads), `sha256.js` login proof, `version.js`, `follow.js` (4.5: reload when the Mac app's version differs, at most twice); 4.4: `i18n.js` and `lang/en.js`, `lang/zh.js` (every text, one dictionary per language), `boot.js` (run before the page is drawn: theme and language, no flash). Colours are tokens in `style.css` (light on `:root`, dark under `[data-theme="dark"]`) |
 | `tools/` | `build-app.sh` (builds `dist/SofaPad.app` with Sparkle embedded, stripped, with its dSYM next to it in `dist/`; `--identity` for a Developer ID), `package.sh` (`dist/release/SofaPad-<version>-macOS.zip`: the app, release notes, install guide, licences, demo page and recording scripts; + SHA-256), `release.sh` (4.5: one command for a release, see `docs/RELEASING.md`), `appcast.mjs` (writes and checks the update feed), `sparkle-public-key.txt`, browser tests (Playwright + headless Chrome, dry-run Mac), `sofa12-update-e2e.mjs` + `sofa12-ax.swift` (the end-to-end update test), `pkm4/` the iOS Simulator + TextEdit real-injection bench |
 | `demo/` | `playground.html`: the demo / practice page for the Mac (one stage per feature, ticks itself; English by default, `?lang=zh` Chinese; `?video=1` or `<meta name="playground-mode" content="video">` the short recording version; see `docs/DEMO-SCRIPT.md`) |
 | `design/` | `SPEC.md`, screenshots, test evidence |
@@ -42,16 +42,14 @@ swift test --package-path mac                      # Swift unit tests
 dist/SofaPad.app/Contents/MacOS/SofaPad --self-test  # real CGEvents built but not posted; 2 items skip while the screen is locked
 
 (cd tools && npm install)                          # once: playwright-core (uses the installed Google Chrome)
-node tools/v2-browser.mjs                          # gestures, shortcut panel, landscape (dry-run Mac)
+node tools/v2-browser.mjs                          # gestures, the shortcut row and its editor, landscape (dry-run Mac)
 node tools/pkm31-dictation.mjs --label after       # iOS dictation replay (I-21)
 node tools/pkm33-send-clear.mjs --label after      # sent text put back by iOS is not sent again (I-24)
-node tools/pkm31-keyrow.mjs                        # key row editor
 node tools/pkm4-browser.mjs                        # 4.0: version line, undo blocked, silent connection, nothing resent
 node tools/sofa6-commit.mjs --label after          # 4.2: the box empties after a click / key / blur (Zhuyin too), the Mac's exact sequence
 node tools/sofa6-caret.mjs                         # 4.2: cursor pad (hold, drag, Shift, ⌥, 30/s, stops on lift, Mac whitelist)
 node tools/sofa6-textedit.mjs                      # 4.2: the same with real injection into a TextEdit test window (not while locked);
                                                    # on macOS 27 it allows only the Siri overlay TextEdit shows (tewin overlays)
-node tools/sofa8-layout.mjs [--video DIR]          # 4.3: half-width box + cursor pad + ⏎, the row editor, 4.2 row converted, landscape panel, sizes
 node tools/sofa8-playground.mjs [--lang en|zh] [--mode video] [--video DIR]   # 4.3: every stage of demo/playground.html from the phone page, through a dry-run Mac
 node tools/sofa9-stage2.mjs                        # 4.3: demo page typing stage: English swipe typing, dictation, both languages, ?video=1
 node tools/sofa10-i18n-theme.mjs [--video DIR]     # 4.4: English / Chinese and light / dark: switching on a live connection, no Chinese
@@ -60,6 +58,12 @@ node tools/sofa12-follow.mjs                       # 4.5: the page follows a Mac
                                                    # the real 4.4.0 page against this Mac, screenshots (design/screenshots/sofa12)
 node tools/sofa13-typing.mjs [--label after|before] [--web DIR]   # 4.5.2: typing on an upright iPhone, the keyboard replayed the way the
                                                    # browser handles the page's interactive-widget (iOS 27.3 beta), screenshots (design/screenshots/sofa13)
+node tools/sofa14-remote.mjs                       # 5.0: the remote-style page and the shortcut row: what each kind sends, add / change /
+                                                   # rename / ≡ touch drag / delete + undo / 4.5.2 editing keys / reset, pkm.quick kept, 4.5.x
+                                                   # saved data converted with the old keys untouched, three layouts, English (design/screenshots/sofa14)
+node tools/touch-area.mjs --label after [--web DIR]   # the trackpad's usable area with the keyboard replayed (run --web on a git archive for before)
+# Retired in 5.0 (they tested 4.x's row editor and ⌘ panel, which are gone; sofa14-remote covers the new editor,
+# the swipe-on-a-button check and the 4.5.x conversion): pkm31-keyrow.mjs, sofa8-layout.mjs, pkm23-layout.mjs.
 node tools/sofa12-update-e2e.mjs [--video]         # 4.5: 4.5.0 updates itself to a test 4.5.1 through Sparkle's windows (needs the Mac
                                                    # unlocked and Accessibility for the terminal), tampered zip and feed refused;
                                                    # --video-only: the update part alone, recorded (dist/sofa12/sofa12-update.mp4)

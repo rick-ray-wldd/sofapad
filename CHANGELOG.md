@@ -2,6 +2,42 @@
 
 [README](README.md) · [繁體中文 README](README.zh-TW.md) · Development records (Chinese): [`process/`](process/)
 
+## 5.0.0 (2026-12-27)
+
+**The phone page laid out like a TV remote, and shortcuts you set up on the phone.** Portrait: the Mac's name and ⚙︎,
+one big trackpad, four round buttons with small captions (left click, right click, drag lock, typing) and one row of
+shortcuts with a visible "✎ Edit" fixed at its end. Typing: Live/Batch, the box and ⏎ (Send in Batch) right above the
+keyboard, the shortcut row under them; the Mac's name and ⌄ float in the trackpad's top corners, so the trackpad is
+larger than in 4.5.2 (keyboard up, Safari tab: 109,550 px² against 100,786; `tools/touch-area.mjs`, both versions
+in the same replay). Landscape: the same buttons in a column beside the trackpad. Counted on a 393×852 page, controls
+you can see / characters of visible text: portrait 14 / 144 → 12 / 66, landscape 37 / 175 → 14 / 75, portrait
+keyboard up 13 / 30 → 11 / 25.
+
+**One shortcut row instead of three rows, a ⌘ panel and custom shortcuts** (`web/js/quick.js`). An item is a key
+combination, a text, or a text followed by Enter; the cursor pad, ⇧ Select and ⌘ ⌥ ⌃ ⇧ are items too. Add, change,
+rename, reorder (≡ drag), delete with undo, restore defaults, export / import (4.x exports accepted), all on the
+phone; saved in localStorage `pkm.quick`. Defaults for AI tools: Send ⏎, New line ⇧⏎, Stop esc, Interrupt ⌃C,
+Continue ("continue" + Enter), /command ("/"), Previous ↑, the cursor pad. The list adds, one by one or all at once,
+the AI set, 4.5.2's editing keys (⌘C ⌘V ⌘X ⌘Z ⇧⌘Z ⌘A ← ↑ ↓ →), 4.5.2's whole rows, and every key the Mac knows.
+
+**From 4.5.x**: on first start the saved rows become the new row. Rows never changed: the AI set, then your own
+shortcuts. Rows changed: every cell of the text row, the key row and the landscape panel in that order, once each,
+then own shortcuts that were in no row. `pkm.layout`, `pkm.shortcuts` and `pkm.keyrow` are read and never written,
+so the 4.5 data stays as it was; a note says once what happened.
+
+Also: in Batch mode a draft keeps the text row on screen (Send is one tap away; an offline send shows its text
+stays). The latency is in ⚙︎, and next to the Mac's name only when over 150 ms. Gesture help and full screen (where
+the browser has it) moved into ⚙︎; landscape's collapsible side panel is gone (the trackpad already has about 63 %
+of the width beside the column). Dark background is black. 42 unused dictionary keys removed.
+
+No change to the Mac app or the protocol: a text shortcut is one acked `text` message, Enter one acked `key`.
+
+Tests: `web/test/quick.test.mjs` (12: defaults, messages, add / change / delete / undo / reorder / save, validation,
+the list, export / import, 4.5.x conversion with old data byte for byte); `tools/sofa14-remote.mjs` (48, in the
+page); the browser suites follow the new controls. `tools/pkm31-keyrow.mjs`, `tools/sofa8-layout.mjs` and
+`tools/pkm23-layout.mjs` tested 4.x's row editor and ⌘ panel and are retired; `tools/release.sh` runs
+`tools/sofa14-remote.mjs` with the other browser suites.
+
 ## 4.5.2 (2026-11-19)
 
 **A compatibility fix for the squeezed page when typing on an upright iPhone.** On an iPhone with an iOS 27 developer

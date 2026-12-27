@@ -212,6 +212,16 @@ window: the app's name, "Safari downloaded this file today at 8:21 PM", nothing 
 `release-log.txt` the paths are relative to the repository and the holder's name is `<name>`; Apple's HTTP exchange
 from `stapler validate -v` (request ids, record names, the ticket's bytes) is left out.
 
+## 5.0.0 (2026-12-27)
+
+Before the 5.0.0 commits were handed over, every line they add since 4.5.2 (about 3,400 added lines: the page, the
+shortcut row, the tests and their results, the release notes and docs) was searched with the same list as 4.5.2: none
+of this computer's or the owner's real values (account, host and git user names, email addresses), no local paths, no
+addresses in 192.168/16, 10/8, 172.16/12 or 100.64/10, no internal ids, and nothing from the owner's private assistant
+files. The screenshots were searched as bytes too. They show only what the page shows on 127.0.0.1 against a dry-run
+Mac; the Mac's name in them is macOS's default "Mac mini", as in the 4.5.2 screenshots. The design mock
+(`design/sofa14/mock.html`) is a static page with made-up text.
+
 ## 4.5.2 (2026-11-19)
 
 Before the 4.5.2 commits were handed over, all files they add or change since 4.5.1 (about 1,200 added lines: the page
