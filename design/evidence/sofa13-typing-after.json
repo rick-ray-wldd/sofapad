@@ -48,7 +48,7 @@
    "ok": true
   },
   {
-   "name": "橫拿、鍵盤收起：橫式版面（側欄＋觸控板）",
+   "name": "橫拿、鍵盤收起：橫式版面（控制欄＋觸控板；5.0 沒有側欄標頭）",
    "ok": true
   },
   {
@@ -82,28 +82,28 @@
     "x": 10,
     "y": 48,
     "w": 370,
-    "h": 471,
-    "bottom": 519
+    "h": 472,
+    "bottom": 520
    },
    "controls": {
     "x": 10,
-    "y": 527,
+    "y": 520,
     "w": 370,
-    "h": 164,
+    "h": 171,
     "bottom": 691
    },
    "input": {
-    "x": 10,
-    "y": 593,
-    "w": 181,
-    "h": 46,
-    "bottom": 639
+    "x": 67,
+    "y": 647,
+    "w": 34,
+    "h": 44,
+    "bottom": 691
    },
    "keys": {
     "x": 10,
-    "y": 647,
-    "w": 370,
-    "h": 44,
+    "y": 641,
+    "w": 291,
+    "h": 50,
     "bottom": 691
    },
    "bar": {
@@ -114,7 +114,7 @@
     "bottom": 48
    },
    "sideHead": null,
-   "inputWraps": false
+   "inputWraps": true
   },
   {
    "name": "portrait-keyboard-up",
@@ -137,31 +137,37 @@
     "x": 10,
     "y": 0,
     "w": 370,
-    "h": 253,
-    "bottom": 253
+    "h": 269,
+    "bottom": 269
    },
    "controls": {
     "x": 10,
-    "y": 261,
+    "y": 269,
     "w": 370,
-    "h": 96,
-    "bottom": 357
+    "h": 90,
+    "bottom": 359
    },
    "input": {
-    "x": 10,
-    "y": 261,
-    "w": 181,
-    "h": 44,
-    "bottom": 305
+    "x": 67,
+    "y": 273,
+    "w": 261,
+    "h": 40,
+    "bottom": 313
    },
    "keys": {
     "x": 10,
-    "y": 313,
-    "w": 370,
-    "h": 44,
-    "bottom": 357
+    "y": 319,
+    "w": 291,
+    "h": 40,
+    "bottom": 359
    },
-   "bar": null,
+   "bar": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 50,
+    "bottom": 50
+   },
    "sideHead": null,
    "inputWraps": false
   },
@@ -186,31 +192,37 @@
     "x": 10,
     "y": 0,
     "w": 370,
-    "h": 563,
-    "bottom": 563
+    "h": 577,
+    "bottom": 577
    },
    "controls": {
     "x": 10,
-    "y": 571,
+    "y": 577,
     "w": 370,
-    "h": 96,
+    "h": 90,
     "bottom": 667
    },
    "input": {
-    "x": 10,
-    "y": 571,
-    "w": 181,
-    "h": 44,
-    "bottom": 615
+    "x": 67,
+    "y": 581,
+    "w": 261,
+    "h": 40,
+    "bottom": 621
    },
    "keys": {
     "x": 10,
-    "y": 623,
-    "w": 370,
-    "h": 44,
+    "y": 627,
+    "w": 291,
+    "h": 40,
     "bottom": 667
    },
-   "bar": null,
+   "bar": {
+    "x": 0,
+    "y": 0,
+    "w": 390,
+    "h": 50,
+    "bottom": 50
+   },
    "sideHead": null,
    "inputWraps": false
   },
@@ -235,28 +247,28 @@
     "x": 10,
     "y": 48,
     "w": 370,
-    "h": 471,
-    "bottom": 519
+    "h": 472,
+    "bottom": 520
    },
    "controls": {
     "x": 10,
-    "y": 527,
+    "y": 520,
     "w": 370,
-    "h": 164,
+    "h": 171,
     "bottom": 691
    },
    "input": {
-    "x": 10,
-    "y": 593,
-    "w": 181,
-    "h": 46,
-    "bottom": 639
+    "x": -6,
+    "y": 647,
+    "w": 34,
+    "h": 44,
+    "bottom": 691
    },
    "keys": {
     "x": 10,
-    "y": 647,
-    "w": 370,
-    "h": 44,
+    "y": 641,
+    "w": 291,
+    "h": 50,
     "bottom": 691
    },
    "bar": {
@@ -267,7 +279,7 @@
     "bottom": 48
    },
    "sideHead": null,
-   "inputWraps": false
+   "inputWraps": true
   },
   {
    "name": "landscape-keyboard-down",
@@ -287,42 +299,42 @@
     "bottom": 390
    },
    "pad": {
-    "x": 316,
-    "y": 0,
-    "w": 528,
-    "h": 390,
-    "bottom": 390
+    "x": 301,
+    "y": 8,
+    "w": 533,
+    "h": 374,
+    "bottom": 382
    },
    "controls": {
     "x": 0,
-    "y": 0,
-    "w": 316,
-    "h": 390,
+    "y": 48,
+    "w": 297,
+    "h": 342,
     "bottom": 390
    },
    "input": {
-    "x": 8,
-    "y": 48,
-    "w": 146,
+    "x": -20,
+    "y": 346,
+    "w": 34,
     "h": 44,
-    "bottom": 92
+    "bottom": 390
    },
    "keys": {
-    "x": 8,
-    "y": 98,
-    "w": 299,
-    "h": 178,
-    "bottom": 276
+    "x": 10,
+    "y": 138,
+    "w": 277,
+    "h": 198,
+    "bottom": 336
    },
-   "bar": null,
-   "sideHead": {
-    "x": 8,
-    "y": 6,
-    "w": 299,
-    "h": 36,
-    "bottom": 42
+   "bar": {
+    "x": 0,
+    "y": 0,
+    "w": 297,
+    "h": 48,
+    "bottom": 48
    },
-   "inputWraps": false
+   "sideHead": null,
+   "inputWraps": true
   },
   {
    "name": "landscape-keyboard-up",
@@ -342,41 +354,35 @@
     "bottom": 170
    },
    "pad": {
-    "x": 316,
+    "x": 301,
     "y": 0,
-    "w": 528,
+    "w": 533,
     "h": 170,
     "bottom": 170
    },
    "controls": {
     "x": 0,
     "y": 0,
-    "w": 316,
+    "w": 297,
     "h": 170,
     "bottom": 170
    },
    "input": {
-    "x": 8,
-    "y": 48,
-    "w": 146,
+    "x": 63,
+    "y": 4,
+    "w": 172,
     "h": 44,
-    "bottom": 92
+    "bottom": 48
    },
    "keys": {
-    "x": 8,
-    "y": 98,
-    "w": 299,
-    "h": 178,
-    "bottom": 276
+    "x": 10,
+    "y": 54,
+    "w": 277,
+    "h": 116,
+    "bottom": 170
    },
    "bar": null,
-   "sideHead": {
-    "x": 8,
-    "y": 6,
-    "w": 299,
-    "h": 36,
-    "bottom": 42
-   },
+   "sideHead": null,
    "inputWraps": false
   }
  ]

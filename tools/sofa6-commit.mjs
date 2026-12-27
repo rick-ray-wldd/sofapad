@@ -96,7 +96,7 @@ try {
   };
   const box = () => page.inputValue('#input');
   const mode = () => page.evaluate(() => document.getElementById('modeBtn').textContent.trim());
-  const setMode = async (want) => { for (let i = 0; i < 2 && (await mode()) !== want; i++) { await page.tap('#modeBtn'); await sleep(150); } };
+  const setMode = async (want) => { for (let i = 0; i < 2 && (await mode()) !== want; i++) { { await page.focus('#input'); await page.tap('#modeBtn'); } await sleep(150); } };
   const focus = () => page.evaluate(() => document.getElementById('input').focus());
   const padTap = async () => { const b = await page.locator('#pad').boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 3); };
 
@@ -188,8 +188,8 @@ try {
       check('S6 舊字沒有再送、沒有 ⌫', noOldText(r), JSON.stringify(r.macLater));
     },
   });
-  await scenario('S7', '即時：按鍵列的方向鍵（Mac 游標移走了），然後打字', {
-    end: () => page.evaluate(() => { const b = [...document.querySelectorAll('#keyStrip button')].find((x) => x.dataset.k === 'left'); b.click(); }),
+  await scenario('S7', '即時：快捷鍵列的方向鍵（5.0 預設的「上一則」↑；Mac 游標移走了），然後打字', {
+    end: () => page.evaluate(() => { const b = [...document.querySelectorAll('#keyStrip button')].find((x) => x.dataset.k === 'up'); b.click(); }),
     then: typeNextAtStart,
     expect: (r) => {
       check('S7 按鍵：Mac 先收到第一句', joined(r.macFirst) === FIRST, JSON.stringify(r.macFirst));

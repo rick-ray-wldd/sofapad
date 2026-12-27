@@ -26,6 +26,13 @@ try {
     const send = WebSocket.prototype.send;
     WebSocket.prototype.send = function (d) { try { if (JSON.parse(d).t === 'caret') window.__caretSent++; } catch { /* not JSON */ } return send.call(this, d); };
   });
+  // 5.0 (SOFA-14): the cursor pad and ⇧ 選取 are items of the shortcut row; put them first, as Ray can in ✎ 編輯
+  await ctx.addInitScript(() => {
+    if (!localStorage.getItem('pkm.quick')) {
+      localStorage.setItem('pkm.quick', JSON.stringify({ version: 1, items: [
+        { id: 'c1', kind: 'cell', cell: 'x:caret' }, { id: 'c2', kind: 'cell', cell: 'x:select' }, { id: 'c3', kind: 'keys', preset: 'send' }] }));
+    }
+  });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('PAGE ERROR ' + e.message));
   const cdp = await ctx.newCDPSession(page);
@@ -103,7 +110,7 @@ try {
   await page.evaluate(() => { const el = document.getElementById('input'); el.focus(); });
   await sleep(200);
   const visible = await page.isVisible('#caretPad');
-  check('游標板在輸入框右邊', visible);
+  check('游標板在快捷鍵列裡看得到（5.0；4.5 在輸入框右邊）', visible);
   await typing(' world');
   const r1 = await drag({ dx: -70, ms: 700 });
   out.runs.left = r1;

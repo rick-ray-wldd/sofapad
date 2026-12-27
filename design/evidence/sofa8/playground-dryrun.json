@@ -1,8 +1,36 @@
 {
+ "texts": {
+  "live": "I can type from the sofa with my phone",
+  "liveCheck": "words",
+  "dictation": "It is a nice day, let's go for a walk in the park",
+  "copy": "SofaPad is handy",
+  "buffer": "Type it all, then send it at once",
+  "zhuyin": "沙發上也能打中文",
+  "chat": [
+   "Good morning, meeting today",
+   "Got it, on my way"
+  ],
+  "typo": {
+   "sentence": "SofaPad turns your iPhone into a keyboard and trackpda.",
+   "wrong": "da",
+   "fix": "ad",
+   "fixed": "SofaPad turns your iPhone into a keyboard and trackpad.",
+   "at": 52
+  }
+ },
+ "stage2": {
+  "wrongWord": "Word 3 is “epyt”, should be “type”: delete it and type it again",
+  "live": "Correct ✓ (48 inputs received)"
+ },
+ "stage7": {
+  "reorder": "c4,c1,c2,c3,c5,e0,e1,e2,e3,e4"
+ },
  "state": {
+  "lang": "en",
+  "mode": "full",
   "current": "summary",
   "rec": true,
-  "elapsedMs": 219386,
+  "elapsedMs": 225686,
   "total": {
    "done": 30,
    "all": 30
@@ -15,7 +43,8 @@
   ],
   "stages": {
    "1": {
-    "name": "觸控板",
+    "no": 1,
+    "name": "Trackpad",
     "done": true,
     "checks": {
      "move": true,
@@ -27,16 +56,17 @@
     },
     "manual": [],
     "times": {
-     "move": 6751,
-     "click": 25704,
-     "rightclick": 30689,
-     "scroll": 46219,
-     "drag": 58521,
-     "draglock": 64526
+     "move": 6753,
+     "click": 25674,
+     "rightclick": 30628,
+     "scroll": 46903,
+     "drag": 59208,
+     "draglock": 65122
     }
    },
    "2": {
-    "name": "打字",
+    "no": 2,
+    "name": "Typing",
     "done": true,
     "checks": {
      "live": true,
@@ -46,14 +76,15 @@
     },
     "manual": [],
     "times": {
-     "live": 77948,
-     "buffer": 83860,
-     "zhuyin": 93101,
-     "dictation": 100710
+     "live": 83458,
+     "buffer": 89782,
+     "zhuyin": 99265,
+     "dictation": 106514
     }
    },
    "3": {
-    "name": "送出後自動清空",
+    "no": 3,
+    "name": "Box empties after sending",
     "done": true,
     "checks": {
      "sent1": true,
@@ -62,13 +93,14 @@
     },
     "manual": [],
     "times": {
-     "sent1": 117008,
-     "sent2": 118350,
-     "clean": 118350
+     "sent1": 124084,
+     "sent2": 126345,
+     "clean": 126345
     }
    },
    "4": {
-    "name": "游標板",
+    "no": 4,
+    "name": "Cursor pad",
     "done": true,
     "checks": {
      "arrows": true,
@@ -78,14 +110,15 @@
     },
     "manual": [],
     "times": {
-     "arrows": 133301,
-     "word": 133333,
-     "select": 136633,
-     "fixed": 137491
+     "arrows": 139659,
+     "word": 139694,
+     "select": 144631,
+     "fixed": 145516
     }
    },
    "5": {
-    "name": "快捷鍵",
+    "no": 5,
+    "name": "Shortcuts",
     "done": true,
     "checks": {
      "selectall": true,
@@ -96,15 +129,16 @@
     },
     "manual": [],
     "times": {
-     "selectall": 152452,
-     "copy": 152967,
-     "paste": 156039,
-     "undo": 156549,
-     "screenshot": 169984
+     "selectall": 160158,
+     "copy": 160666,
+     "paste": 162942,
+     "undo": 163450,
+     "screenshot": 176538
     }
    },
    "6": {
-    "name": "縮放與桌面",
+    "no": 6,
+    "name": "Zoom and desktops",
     "done": true,
     "checks": {
      "zoomin": true,
@@ -116,14 +150,15 @@
      "mission"
     ],
     "times": {
-     "zoomin": 178852,
-     "zoomout": 180181,
-     "away": 182767,
-     "mission": 189862
+     "zoomin": 184874,
+     "zoomout": 186203,
+     "away": 188766,
+     "mission": 195839
     }
    },
    "7": {
-    "name": "4.3 新排版",
+    "no": 7,
+    "name": "The 4.3 layout",
     "done": true,
     "checks": {
      "enter": true,
@@ -137,34 +172,33 @@
      "landscape"
     ],
     "times": {
-     "enter": 202198,
-     "portrait": 211665,
-     "reorder": 212966,
-     "landscape": 214235
+     "enter": 208432,
+     "portrait": 217814,
+     "reorder": 219209,
+     "landscape": 220519
     }
    }
   }
  },
  "simulated": [
-  "⌘C（拷貝「SofaPad 很好用」到模擬剪貼簿）",
-  "⌘V（貼上模擬剪貼簿的「SofaPad 很好用」）",
+  "⌘C（拷貝「SofaPad is handy」到模擬剪貼簿）",
+  "⌘V（貼上模擬剪貼簿的「SofaPad is handy」）",
   "⌃⇧⌘4：拖一塊範圍截圖",
-  "截圖 258×67 存到剪貼簿",
+  "截圖 246×68 存到剪貼簿",
   "⌘V（貼上模擬剪貼簿裡的截圖）",
   "切到右邊的桌面",
   "回到左邊的桌面（這一頁）",
   "Mission Control 打開",
   "Mission Control 收起"
  ],
- "macEvents": 3681,
+ "macEvents": 3705,
  "byKind": {
-  "move": 3319,
+  "move": 3294,
   "click": 25,
-  "scroll": 237,
+  "scroll": 242,
   "down": 3,
   "up": 3,
-  "type": 62,
-  "key": 32
- },
- "video": "recorded (frames kept outside the repo)"
+  "type": 92,
+  "key": 46
+ }
 }

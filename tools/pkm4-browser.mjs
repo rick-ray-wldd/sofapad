@@ -80,7 +80,7 @@ try {
   results.push({ name: 'timing', noticedMs: noticed, readyAgainMs: back });
 
   // 整段 + 送出 while offline: the text stays in the box
-  await page.tap('#modeBtn');
+  { await page.focus('#input'); await page.tap('#modeBtn'); }
   await sleep(200);
   await page.fill('#input', '整段離線測試');
   server.pause();

@@ -1,0 +1,233 @@
+{
+ "at": "2026-12-27T10:49:02.932Z",
+ "passed": 48,
+ "total": 48,
+ "results": [
+  {
+   "name": "新手機：快捷鍵列是 AI 常用的 8 個",
+   "ok": true
+  },
+  {
+   "name": "列尾有看得見的「✎ 編輯」（固定在最右，不跟著捲走）",
+   "ok": true
+  },
+  {
+   "name": "四個圓鈕：左鍵、右鍵、拖曳鎖定、打字，下面有小字",
+   "ok": true
+  },
+  {
+   "name": "直拿：觸控板是一整塊，高度 ≥ 500 px",
+   "ok": true
+  },
+  {
+   "name": "點「送出」→ 只送 key enter",
+   "ok": true
+  },
+  {
+   "name": "點「中斷」→ 送 ctrl+c",
+   "ok": true
+  },
+  {
+   "name": "點「繼續」（文字＋送出）→ 先送 text「繼續」，再送 key enter",
+   "ok": true
+  },
+  {
+   "name": "文字快捷鍵有 Mac 端確認（acked，不會重送）",
+   "ok": true
+  },
+  {
+   "name": "點「/指令」（只有文字）→ 送 text「/」，不按 enter",
+   "ok": true
+  },
+  {
+   "name": "從按鈕上開始往左滑 → 快捷鍵列捲動，沒有按下任何鍵",
+   "ok": true
+  },
+  {
+   "name": "✎ 編輯 → 打開快捷鍵編輯",
+   "ok": true
+  },
+  {
+   "name": "新增（按鍵）：預覽寫出 ⇧⌘P",
+   "ok": true
+  },
+  {
+   "name": "單獨一個字母不能存（要加修飾鍵），表單留著並說明",
+   "ok": true
+  },
+  {
+   "name": "新增三個 → 加在列尾：指令面板、說明、跑測試",
+   "ok": true
+  },
+  {
+   "name": "存進 localStorage pkm.quick（version 1）：內容一字不差",
+   "ok": true
+  },
+  {
+   "name": "點一列 → 表單帶出原本的內容",
+   "ok": true
+  },
+  {
+   "name": "修改內容和名稱 → 存回同一個項目（id 不變、位置不變）",
+   "ok": true
+  },
+  {
+   "name": "按住 ≡ 拖到最上面 → 跑測試排第一（真的觸控拖曳）",
+   "ok": true
+  },
+  {
+   "name": "排序存進 pkm.quick",
+   "ok": true
+  },
+  {
+   "name": "主畫面快捷鍵列跟著換順序",
+   "ok": true
+  },
+  {
+   "name": "按 − 刪除 → 不見了，出現「復原」",
+   "ok": true
+  },
+  {
+   "name": "按「復原」→ 回到原本的位置",
+   "ok": true
+  },
+  {
+   "name": "「4.5.2 的編輯鍵」全部加入 → 拷貝、貼上、剪下、還原、重做、全選、← ↓ →（↑ 已經有「上一則」）",
+   "ok": true
+  },
+  {
+   "name": "再按一次 → 不會重複加",
+   "ok": true
+  },
+  {
+   "name": "清單裡加過的都打勾",
+   "ok": true
+  },
+  {
+   "name": "加進來的「貼上」→ 送 cmd+v",
+   "ok": true
+  },
+  {
+   "name": "改過的「解釋」→ 送改過的文字再 enter",
+   "ok": true
+  },
+  {
+   "name": "「指令面板」→ 送 shift+cmd+p",
+   "ok": true
+  },
+  {
+   "name": "重新整理後整列一樣（存在這支手機）",
+   "ok": true
+  },
+  {
+   "name": "「恢復預設」第一次只是問",
+   "ok": true
+  },
+  {
+   "name": "第二次 → 回到 8 個 AI 快捷鍵",
+   "ok": true
+  },
+  {
+   "name": "整段沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "直拿打字：文字框有焦點，⌄ 看得到",
+   "ok": true
+  },
+  {
+   "name": "直拿打字：快捷鍵列和 ✎ 在鍵盤正上方、沒被切到",
+   "ok": true
+  },
+  {
+   "name": "直拿打字：觸控板 ≥ 300 px 高（4.5.2 同情境 307）",
+   "ok": true
+  },
+  {
+   "name": "橫拿：觸控板在右、圓鈕和快捷鍵在左欄，✎ 看得到",
+   "ok": true
+  },
+  {
+   "name": "橫拿打字：文字框在鍵盤上方、觸控板用滿高度（≥ 180）",
+   "ok": true
+  },
+  {
+   "name": "4.5.x 改過的三排 → 升級後同樣的內容、同樣的順序（重複的 esc 和已刪的自訂鍵不帶）",
+   "ok": true
+  },
+  {
+   "name": "4.5.x 的舊資料原樣保留（pkm.layout、pkm.shortcuts 一個字都沒改）",
+   "ok": true
+  },
+  {
+   "name": "設定沿用（游標速度 1.5）",
+   "ok": true
+  },
+  {
+   "name": "升級後說一次：原本的按鍵都搬進快捷鍵列",
+   "ok": true
+  },
+  {
+   "name": "重新整理不會再轉一次（列一樣長）",
+   "ok": true
+  },
+  {
+   "name": "沒有頁面錯誤",
+   "ok": true
+  },
+  {
+   "name": "English: no Chinese on the main screen",
+   "ok": true
+  },
+  {
+   "name": "English: the AI shortcuts are named in English",
+   "ok": true
+  },
+  {
+   "name": "English: Continue sends \"continue\" then Enter",
+   "ok": true
+  },
+  {
+   "name": "English: no Chinese in the shortcut editor",
+   "ok": true
+  },
+  {
+   "name": "English: no page error",
+   "ok": true
+  }
+ ],
+ "counts": {
+  "portrait": {
+   "controls": 12,
+   "textChars": 66
+  },
+  "editor": {
+   "controls": 19,
+   "textChars": 152
+  },
+  "form-keys": {
+   "controls": 19,
+   "textChars": 73
+  },
+  "form-text": {
+   "controls": 7,
+   "textChars": 50
+  },
+  "portrait-keyboard": {
+   "controls": 11,
+   "textChars": 25
+  },
+  "landscape": {
+   "controls": 14,
+   "textChars": 75
+  },
+  "landscape-keyboard": {
+   "controls": 10,
+   "textChars": 19
+  },
+  "portrait-en": {
+   "controls": 11,
+   "textChars": 145
+  }
+ }
+}

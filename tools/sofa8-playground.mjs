@@ -51,6 +51,16 @@ try {
   // SOFA-10: the phone page in the demo page's language (it follows the browser's), in the dark theme as in 4.3.0
   const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: IPHONE_UA, locale: lang === 'zh' ? 'zh-TW' : 'en-US', colorScheme: 'dark' });
   const mac = await macCtx.newPage();
+  // 5.0 (SOFA-14): the cursor pad and ⇧ 選取 are shortcut-row items; put them first, as Ray can in ✎ 編輯
+  await phoneCtx.addInitScript(() => {
+    if (!localStorage.getItem('pkm.quick')) {
+      localStorage.setItem('pkm.quick', JSON.stringify({ version: 1, items: [
+        { id: 'c1', kind: 'cell', cell: 'x:caret' }, { id: 'c2', kind: 'cell', cell: 'x:select' }, { id: 'c3', kind: 'keys', preset: 'send' },
+        { id: 'c4', kind: 'keys', preset: 'newline' }, { id: 'c5', kind: 'keys', preset: 'stop' },
+        // 4.5's ⌘ panel keys this run uses: in 5.0 they are row items (✎ 編輯 → 「4.5.2 的編輯鍵」 or 截圖)
+        ...[['a', ['cmd']], ['c', ['cmd']], ['v', ['cmd']], ['z', ['cmd']], ['4', ['ctrl', 'shift', 'cmd']]].map(([key, mods], i) => ({ id: 'e' + i, kind: 'keys', key, mods }))] }));
+    }
+  });
   const phone = await phoneCtx.newPage();
   for (const [p, n] of [[mac, 'playground'], [phone, 'phone']]) p.on('pageerror', (e) => console.log(`PAGE ERROR (${n}) ${e.message}`));
   await mac.goto(pathToFileURL(join(ROOT, 'demo/playground.html')).href + `?rec=1&lang=${lang}${videoMode ? '&video=1' : ''}`);
@@ -317,15 +327,15 @@ try {
     await settle();
   };
   const sel4 = () => mac.evaluate(() => { const t = document.getElementById('s4-text'); return { a: t.selectionStart, b: t.selectionEnd, v: t.value }; });
+  // 5.0 (SOFA-14): what 4.5's ⌘ panel held is now one tap in the shortcut row (seeded above)
   const panelTap = async (combo) => {
-    if (await phone.evaluate(() => document.getElementById('shortcutPanel').hidden)) await tapPhone('#shortcutsBtn');
-    const b = await phone.$(`#shortcutList button[data-combo="${combo}"]`);
-    await b.scrollIntoViewIfNeeded();
+    const sel = `#keyStrip .q-item[aria-label$=" ${combo}"]`;   // "全選 ⌘A": name, then the keys
+    await phone.evaluate((q) => document.querySelector(q).scrollIntoView({ inline: 'nearest', block: 'nearest' }), sel);
     await sleep(150);
-    await tapPhone(`#shortcutList button[data-combo="${combo}"]`);
+    await tapPhone(sel);
     await settle();
   };
-  const closePanel = async () => { if (!(await phone.evaluate(() => document.getElementById('shortcutPanel').hidden))) { await tapPhone('#closeShortcuts'); await sleep(200); } };
+  const closePanel = async () => {};
 
   await sleep(800);
   // ---- 1 觸控板 ----
@@ -377,12 +387,16 @@ try {
   }
   if (!videoMode) {
     await clickAt('#s2-buffer');
+    await phone.focus('#input');
+    await sleep(100);
     await tapPhone('#modeBtn');                      // 即時 → 整段
     await phone.evaluate((t) => window.__type(t), texts.buffer);
     await sleep(600);
     await tapPhone('#sendBtn');
     await sleep(400);
     await settle();
+    await phone.focus('#input');                     // 5.0: the mode chip is next to the box, shown while typing
+    await sleep(100);
     await tapPhone('#modeBtn');                      // back to 即時
     await clickAt('#s2-zhuyin');
     for (const [marked, chosen] of [['ㄕㄚ ㄈㄚ', '沙發'], ['ㄕㄤˋ', '上'], ['ㄧㄝˇ ㄋㄥˊ', '也能'], ['ㄉㄚˇ', '打'], ['ㄓㄨㄥ ㄨㄣˊ', '中文']]) {
@@ -485,22 +499,24 @@ try {
 
   // ---- 7 4.3 新排版 ----
   await clickAt('#s7-input');
-  await typePhone(lang === 'zh' ? '4.3 的 ⏎ 在游標板右邊' : 'The 4.3 Enter key is next to the cursor pad', 50);
-  await tapPhone('#inputCells [data-id="k:enter"]');
+  await typePhone(lang === 'zh' ? '5.0 的 ⏎ 在文字框右邊' : 'The 5.0 Enter key is next to the box', 50);
+  await tapPhone('#sendBtn');                        // 5.0: ⏎ is the round button at the end of the text row (Live)
   await settle();
-  // the phone's own layout: the editor, a real ≡ drag (the Mac cannot see this part; ticked by hand below)
+  // the phone's own layout: the shortcut editor, a real ≡ drag (the Mac cannot see this part; ticked by hand below)
   await phone.evaluate(() => document.getElementById('input').blur());
-  await phone.evaluate(() => { const s = document.getElementById('keyStrip'); s.scrollLeft = s.scrollWidth; });
   await sleep(300);
-  await tapPhone('#keyStrip .row-edit');
+  await tapPhone('#quickEditBtn');
   await sleep(500);
   {
-    const from = await box('#rowCurrent li[data-id="k:tab"] .handle');
-    const to = await box('#rowCurrent li[data-id="x:select"]');
-    await stroke({ x: from.x + from.w / 2, y: from.y + from.h / 2 }, { x: to.x + 40, y: to.y + to.h / 2 }, 500);
+    const from = await box('#quickList li:nth-child(4) .handle');
+    const to = await box('#quickList li:nth-child(1)');
+    await stroke({ x: from.x + from.w / 2, y: from.y + from.h / 2 }, { x: from.x + from.w / 2, y: to.y + to.h / 2 }, 500);
     await sleep(600);
+    const order = await phone.$$eval('#quickList li', (els) => els.map((e) => e.dataset.id));
+    out.stage7 = { ...(out.stage7 || {}), reorder: order.join() };
+    console.log('editor order after the drag:', order.join());
   }
-  await tapPhone('#rowDone');
+  await tapPhone('#quickDone');
   await sleep(400);
   for (const id of ['portrait', 'reorder', 'landscape']) await clickAt(`#chk-${id}`);
   await report('7');

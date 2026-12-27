@@ -140,7 +140,9 @@ await settings(true);
 await shot('en-1-same-version-settings');
 await settings(false);
 
-// a Batch draft in the box when the Mac is updated
+// a Batch draft in the box when the Mac is updated (5.0: the mode chip sits next to the box, shown while typing)
+await page.focus('#input');
+await sleep(100);
 await tap('#modeBtn');
 await page.evaluate((text) => {   // typed the way the iOS keyboard does it (insertText input events)
   const el = document.getElementById('input');

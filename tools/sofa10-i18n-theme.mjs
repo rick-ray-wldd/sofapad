@@ -31,8 +31,8 @@ const check = (name, ok, detail = '') => {
   results.push({ name, ok: !!ok, detail });
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : '  → ' + detail}`);
 };
-const BG = { light: 'rgb(242, 243, 245)', dark: 'rgb(14, 16, 19)' };   // --bg
-const BAR = { light: '#f2f3f5', dark: '#0e1013' };
+const BG = { light: 'rgb(242, 243, 245)', dark: 'rgb(0, 0, 0)' };   // --bg (5.0: black, like a remote)
+const BAR = { light: '#f2f3f5', dark: '#000000' };
 
 /** In the page, before its own scripts: counts WebSocket connections, notes every frame, and the two scans. */
 const instrument = () => {
@@ -272,6 +272,8 @@ async function phone({ locale = 'en-US', scheme = 'light', landscape = false, st
   check('after switching: the Mac still types what the phone types ("two ")', macTyped() === 'two ' && (await state()).opens === before.opens);
   // a 整段 draft stays in the box while the language and theme change
   await page.evaluate(() => document.getElementById('input').blur());
+  await page.focus('#input');   // 5.0: the mode chip sits next to the box, shown while typing
+  await sleep(100);
   await tap('#modeBtn');
   await type('draft');
   await page.evaluate(() => document.getElementById('input').blur());
@@ -284,7 +286,10 @@ async function phone({ locale = 'en-US', scheme = 'light', landscape = false, st
   await tap('#sendBtn');
   await sleep(300);
   check('… and Send sends it', macTyped() === 'draft');
+  await page.focus('#input');
+  await sleep(100);
   await tap('#modeBtn');
+  await page.evaluate(() => document.getElementById('input').blur());
   // System follows the system, also while the page is open
   await tap('#settingsBtn');
   await tap('#themeSeg [data-theme-choice="system"]');
@@ -319,7 +324,10 @@ const cjkFound = {};
 const shots = [];
 async function visit(lang, theme) {
   const tag = `${lang}-${theme}`;
-  const p = await phone({ locale: lang === 'en' ? 'en-US' : 'zh-TW', scheme: theme });
+  const quick = JSON.stringify({ version: 1, items: [
+    { id: 'a', kind: 'cell', cell: 'x:caret' }, { id: 'b', kind: 'cell', cell: 'x:select' }, { id: 'c', kind: 'cell', cell: 'm:cmd' },
+    { id: 'd', kind: 'text', preset: 'continue', enter: true }, { id: 'e', kind: 'keys', preset: 'send' }] });
+  const p = await phone({ locale: lang === 'en' ? 'en-US' : 'zh-TW', scheme: theme, stored: { quick } });
   const { page, tap, touch, center, rotate } = p;
   const measured = [];
   const scan = async (stateName) => {
@@ -347,14 +355,8 @@ async function visit(lang, theme) {
   await rotate(true);
   await scan('landscape');
   await shot('landscape');
-  await tap('#sideClose');
-  await scan('landscape, panel closed');
-  await tap('#fabShortcuts');
-  await scan('landscape, shortcut panel');
-  await tap('#closeShortcuts');
-  await tap('#fabSide');
   await rotate(false);
-  // pressed and active keys
+  // pressed and active keys (5.0: ⌘, ⇧ 選取 and the cursor pad are row items, seeded first for this walk)
   await tap('#btnLock');
   await scan('drag lock on');
   await tap('#btnLock');
@@ -372,7 +374,10 @@ async function visit(lang, theme) {
   await shot('caret');
   await touch('touchEnd', []);
   await sleep(150);
-  // 整段 with a draft, then the banner's question (warning colours), and a red one
+  // typing: the text row; 整段 with a draft, then the banner's question (warning colours), and a red one
+  await page.focus('#input');
+  await sleep(150);
+  await scan('typing');
   await tap('#modeBtn');
   await page.fill('#input', 'x');
   await scan('Batch');
@@ -384,34 +389,27 @@ async function visit(lang, theme) {
   await page.evaluate(() => window.pkmLink.onEvent({ t: 'status', perm: true, locked: true }));
   await scan('banner (bad)');
   await page.evaluate(() => window.pkmLink.onEvent({ t: 'status', perm: true, locked: false }));
-  // shortcut panel, a shortcut (toast), the custom shortcut editor
-  await tap('#shortcutsBtn');
-  await scan('shortcut panel');
-  await tap('#shortcutList [data-group="edit"] button');
+  // a text shortcut (toast), the shortcut editor, its form, export
+  await tap('#keyStrip .q-item[data-kind="text"]');
   await scan('toast');
-  await tap('#editShortcuts');
-  await scan('custom shortcuts');
-  await page.click('#addShortcut');
-  await scan('custom shortcut form');
-  await page.click('#scSave');
+  await tap('#quickEditBtn');
+  await scan('shortcut editor');
+  await page.evaluate(() => { document.querySelector('#quickSheet .sheet-card').scrollTop = 0; });
+  await shot('shortcut-editor');
+  await page.click('#quickCatalog [data-add-all="edit"]');
+  await scan('shortcut editor, added');
+  await page.click('#quickList li:last-child .del');
+  await scan('shortcut editor, removed (undo)');
+  await page.click('#quickAdd');
+  await scan('shortcut form (keys)');
+  await page.click('#qfKind [data-kind="text"]');
+  await scan('shortcut form (text)');
+  await page.click('#qfCancel');
   await page.click('.io summary');
   await page.click('#exportBtn');
-  await scan('custom shortcuts, exported');
-  await page.click('#closeEditor');
-  await tap('#closeShortcuts');
-  // the row editor's three tabs
-  await tap('#settingsBtn');
-  await page.click('#rowEditBtn');
-  await scan('row editor: text row');
-  await page.click('#rowTabs [data-row="keys"]');
-  await page.evaluate(() => { document.querySelector('#rowSheet .sheet-card').scrollTop = 0; });
-  await shot('row-editor');
-  await page.click('#rowCatalog button[data-id="k:home"]');
-  await scan('row editor: key row');
-  await page.click('#rowTabs [data-row="side"]');
-  await scan('row editor: landscape panel');
-  await page.click('#rowReset');
-  await page.click('#rowDone');
+  await scan('shortcuts, exported');
+  await page.click('#quickReset');
+  await page.click('#quickDone');
   const s = await p.state();
   check(`${tag}: walked every state on one connection, no page error`, s.link === 'ready' && s.opens === 1 && !p.errors.length, JSON.stringify({ opens: s.opens, link: s.link, errors: p.errors }));
   await p.ctx.close();

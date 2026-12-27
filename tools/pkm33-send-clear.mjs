@@ -53,7 +53,7 @@ try {
   const texts = () => page.evaluate(() => window.__sent.filter((m) => m.t === 'text').map((m) => m.s));
   const reset = () => page.evaluate(() => { window.__sent = []; });
   const mode = () => page.evaluate(() => document.getElementById('modeBtn').textContent.trim());
-  const setMode = async (want) => { if ((await mode()) !== want) await page.tap('#modeBtn'); await sleep(100); if ((await mode()) !== want) await page.tap('#modeBtn'); await sleep(100); };
+  const setMode = async (want) => { if ((await mode()) !== want) { await page.focus('#input'); await page.tap('#modeBtn'); } await sleep(100); if ((await mode()) !== want) { await page.focus('#input'); await page.tap('#modeBtn'); } await sleep(100); };
 
   async function scenario(key, name, { buffer, ghostEvent, then }) {
     await page.evaluate(() => { const el = document.getElementById('input'); el.blur(); });

@@ -104,17 +104,8 @@ try {
   await scene('portrait-keyboard-safari', '同上，但在 Safari 分頁（再多表單輔助列 44 px）', async () => {
     await page.evaluate((h) => window.__setKeyboard(h), KEYBOARDS.safariTab);
   });
-  await scene('portrait-keyboard-shortcuts', '鍵盤彈出（Safari）＋打開快捷鍵面板', async () => {
-    await page.evaluate(() => {
-      const b = document.getElementById('shortcutsBtn') || document.querySelector('[data-open="shortcuts"]');
-      b.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-  });
+  // 5.0 (SOFA-14): no ⌘ panel any more; its keys are in the shortcut row, which stays above the keyboard
   await scene('portrait-keyboard-multiline', '鍵盤彈出（Safari）＋整段模式打了三行字', async () => {
-    await page.evaluate(() => {
-      const s = document.getElementById('shortcutPanel') || document.getElementById('shortcuts');
-      if (s && !s.hidden) document.getElementById('shortcutsBtn').dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
     await page.evaluate(() => { document.getElementById('modeBtn').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     await cdp.send('Input.insertText', { text: '第一行\n第二行\n第三行' });
   });

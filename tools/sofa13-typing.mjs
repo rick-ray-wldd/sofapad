@@ -166,11 +166,11 @@ try {
   const side = { width: LAND.w, height: LAND.h };
   await keyboard(side, null);
   m = await scene('landscape-keyboard-down');
-  check('橫拿、鍵盤收起：橫式版面（側欄＋觸控板）', m.landscape && m.sideHead && m.controls && m.pad && m.controls.x < m.pad.x, JSON.stringify(m));
+  check('橫拿、鍵盤收起：橫式版面（控制欄＋觸控板；5.0 沒有側欄標頭）', m.landscape && m.controls && m.pad && m.controls.x < m.pad.x, JSON.stringify(m));
   await page.focus('#input');
   await keyboard(side, LAND.visible);
   m = await scene('landscape-keyboard-up');
-  check('橫拿打字：還是橫式版面，高度＝鍵盤上方可見的高度', m.landscape && m.sideHead && Math.abs(m.app.h - m.visualH) <= 1, `landscape=${m.landscape} app=${JSON.stringify(m.app)} visible=${m.visualH}`);
+  check('橫拿打字：還是橫式版面，高度＝鍵盤上方可見的高度', m.landscape && m.controls && m.pad && m.controls.x < m.pad.x && Math.abs(m.app.h - m.visualH) <= 1, `landscape=${m.landscape} app=${JSON.stringify(m.app)} visible=${m.visualH}`);
   check('橫拿打字：文字框在鍵盤上方看得到（按鍵格可以上下捲）', m.input && m.input.y >= 0 && m.input.bottom <= m.visualH, `input=${JSON.stringify(m.input)} visible=${m.visualH}`);
   await page.evaluate(() => document.activeElement.blur());
   await keyboard(upright, null);
